@@ -30,6 +30,10 @@ interface DateRangePickerProps {
   placeholder?: string;
   className?: string;
   disableFuture?: boolean;
+  /** Quick picks shown beside the calendar. */
+  presets?: { label: string; from: string; to: string }[];
+  /** Highlight the trigger (e.g. when this range is the active filter). */
+  active?: boolean;
 }
 
 /** shadcn-style range picker: two months side by side, applies once both ends are picked. */
@@ -40,6 +44,8 @@ export function DateRangePicker({
   placeholder = "Pick a date range",
   className,
   disableFuture,
+  presets,
+  active,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [range, setRange] = React.useState<DateRange | undefined>({
@@ -67,8 +73,8 @@ export function DateRangePicker({
         <button
           type="button"
           className={cn(
-            "flex h-10 w-full sm:w-[280px] items-center gap-2.5 rounded-xl border border-input bg-transparent px-3 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
-            !range?.from && "text-muted-foreground",
+            "flex h-9 items-center gap-2 rounded-xl border border-input bg-transparent px-3 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+            active ? "border-primary/50 bg-primary/5 font-medium" : "text-muted-foreground",
             className
           )}
         >
@@ -76,7 +82,24 @@ export function DateRangePicker({
           <span className="truncate">{label}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-2" align="start">
+      <PopoverContent className="w-auto p-2 flex flex-col sm:flex-row gap-2" align="start">
+        {presets && presets.length > 0 && (
+          <div className="flex sm:flex-col flex-wrap gap-1 sm:border-r sm:pr-2 sm:min-w-[130px]">
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => {
+                  onChange(p.from, p.to);
+                  setOpen(false);
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
         <Calendar
           mode="range"
           selected={range}

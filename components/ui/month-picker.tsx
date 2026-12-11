@@ -39,7 +39,7 @@ export function MonthPicker({ value, onChange, max, className }: MonthPickerProp
         <button
           type="button"
           className={cn(
-            "flex h-10 min-w-[170px] items-center gap-2.5 rounded-xl border border-input bg-transparent px-3 text-left text-sm font-medium outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+            "flex h-9 min-w-[150px] items-center justify-center gap-2 rounded-xl border border-input bg-transparent px-3 text-sm font-medium outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
             className
           )}
         >

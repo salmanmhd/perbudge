@@ -111,16 +111,6 @@ export function DashboardNavigation() {
         <nav className="w-64 flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-2 py-4">
           {PRIMARY.map((i) => renderLink(i))}
 
-          {/* Add (center action) */}
-          <QuickAddDrawer triggerShortcut>
-            <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10">
-              <PlusCircle className="h-5 w-5 shrink-0" />
-              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                Add transaction
-              </span>
-            </button>
-          </QuickAddDrawer>
-
           <div className="mx-3 my-2 border-t border-border/40" />
           {MONEY.map((i) => renderLink(i))}
           <div className="mx-3 my-2 border-t border-border/40" />
@@ -163,6 +153,20 @@ export function DashboardNavigation() {
 
       {/* Spacer for desktop since sidebar is fixed */}
       <div className="hidden w-16 shrink-0 md:block" />
+
+      {/* ── Desktop floating Add button (A or N also opens it) ── */}
+      <div className="fixed right-6 bottom-6 z-40 hidden md:block">
+        <QuickAddDrawer triggerShortcut>
+          <button
+            aria-label="Add transaction"
+            title="Add transaction (A)"
+            className="group flex h-14 items-center gap-2 rounded-full bg-primary pr-5 pl-4 text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 active:translate-y-0"
+          >
+            <PlusCircle className="h-6 w-6" />
+            <span className="text-sm font-semibold">Add transaction</span>
+          </button>
+        </QuickAddDrawer>
+      </div>
 
       {/* ── Mobile Bottom Tab Bar ── */}
       <div className="pb-safe fixed right-0 bottom-0 left-0 z-50 border-t border-border/40 bg-background/95 backdrop-blur-md md:hidden">

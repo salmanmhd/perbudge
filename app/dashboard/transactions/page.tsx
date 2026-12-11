@@ -12,6 +12,8 @@ import { SummaryView } from "@/components/dashboard/summary-view";
 import { AiMonthSummary } from "@/components/dashboard/ai-month-summary";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
+import { PendingNavProvider } from "@/components/dashboard/pending-nav";
+import { ResultsBar } from "@/components/dashboard/results-bar";
 
 interface PageProps {
   searchParams: Promise<{
@@ -22,6 +24,7 @@ interface PageProps {
     month?: string;
     from?: string;
     to?: string;
+    cat?: string;
   }>;
 }
 
@@ -66,6 +69,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       from: new Date(fy, fm - 1, fd),
       to: new Date(ty, tm - 1, td, 23, 59, 59, 999),
       hide,
+      categoryExact: params.cat?.slice(0, 60) || undefined,
       page: params.page ? Math.max(1, Number(params.page) || 1) : 1,
       limit: 25,
     }),
@@ -95,6 +99,8 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
         </Link>
       </div>
 
+      <PendingNavProvider>
+      <div className="space-y-6">
       <Suspense fallback={null}>
         <PeriodPicker mode={mode} month={month} from={from} to={to} />
       </Suspense>
@@ -111,6 +117,15 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
         <Suspense fallback={null}>
           <TransactionFilters />
         </Suspense>
+        <Suspense fallback={null}>
+          <ResultsBar
+            count={data.total}
+            income={data.totals.income}
+            expense={data.totals.expense}
+            search={params.search}
+            category={params.cat}
+          />
+        </Suspense>
         <TransactionTable
           transactions={data.transactions}
           total={data.total}
@@ -118,6 +133,8 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
           currentPage={data.currentPage ?? 1}
         />
       </div>
+      </div>
+      </PendingNavProvider>
     </div>
   );
 }

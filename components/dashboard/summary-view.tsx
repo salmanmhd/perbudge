@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { PeriodSummary } from "@/lib/period-summary";
 import { formatINR } from "@/lib/finance";
 import { CategoryIcon } from "@/components/category-icon";
+import { CategoryDrilldown } from "@/components/dashboard/category-drilldown";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 function Change({ now, before, goodWhenUp }: { now: number; before: number; goodWhenUp: boolean }) {
@@ -127,15 +128,18 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
 
       <div className="grid md:grid-cols-2 gap-6">
         {/* Where it went */}
-        <Card className="space-y-3">
-          <h2 className="font-semibold">Where it went</h2>
+        <Card className="space-y-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Where it went</h2>
+            <span className="text-[11px] text-muted-foreground">Tap a category to see its transactions</span>
+          </div>
           {s.categories.length === 0 ? (
             <p className="text-sm text-muted-foreground">No spending in this period.</p>
           ) : (
             s.categories.map((c) => {
               const pct = s.expense > 0 ? Math.round((c.amount / s.expense) * 100) : 0;
               return (
-                <div key={c.category} className="space-y-1">
+                <CategoryDrilldown key={c.category} category={c.category}>
                   <div className="flex items-center justify-between text-sm gap-2">
                     <span className="capitalize flex items-center gap-2 min-w-0">
                       <CategoryIcon name={c.category} colored className="h-4 w-4 shrink-0" />
@@ -149,7 +153,7 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
                   <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                   </div>
-                </div>
+                </CategoryDrilldown>
               );
             })
           )}

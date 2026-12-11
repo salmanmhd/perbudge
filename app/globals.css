@@ -336,3 +336,8 @@
   }
   .kh-reveal { opacity: 1 !important; transform: none !important; transition: none; }
 }
+/* Indeterminate top progress bar used while filtered pages load. */
+@keyframes pending-bar {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

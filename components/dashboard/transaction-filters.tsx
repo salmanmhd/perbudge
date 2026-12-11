@@ -1,10 +1,11 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { usePendingNav } from "@/components/dashboard/pending-nav";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CategoryVisibility } from "@/components/filters/category-visibility";
 
 const typeFilters = [
@@ -15,12 +16,19 @@ const typeFilters = [
 ];
 
 export function TransactionFilters() {
-  const router = useRouter();
+  const router = usePendingNav();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentType = searchParams.get("type") || "all";
   const currentSearch = searchParams.get("search") || "";
   const [search, setSearch] = useState(currentSearch);
+  // Follow the URL when the search is changed elsewhere (e.g. the results chip).
+  const [urlSearch, setUrlSearch] = useState(currentSearch);
+  if (urlSearch !== currentSearch) {
+    setUrlSearch(currentSearch);
+    // Only a cleared search is applied, so typing ahead is never overwritten.
+    if (currentSearch === "") setSearch("");
+  }
 
   const applyFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -37,6 +45,15 @@ export function TransactionFilters() {
     e.preventDefault();
     applyFilter("search", search);
   };
+
+  // Search as you type (after a short pause).
+  useEffect(() => {
+    const q = search.trim();
+    if (q === currentSearch) return;
+    const t = setTimeout(() => applyFilter("search", q), 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
   const clearSearch = () => {
     setSearch("");
@@ -62,22 +79,25 @@ export function TransactionFilters() {
       </div>
 
       {/* Search */}
-      <form onSubmit={handleSearchSubmit} className="flex gap-2 sm:ml-auto">
+      <form onSubmit={handleSearchSubmit} className="sm:ml-auto w-full sm:w-auto" role="search">
         <div className="relative">
-          <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search note, category, person..."
-            className="pl-8 h-8 w-[220px] text-xs"
+            placeholder="Search e.g. milk, Rahul, petrol"
+            aria-label="Search transactions"
+            className="h-9 w-full sm:w-[280px] rounded-full pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden"
           />
           {search && (
             <button
               type="button"
+              aria-label="Clear search"
               onClick={clearSearch}
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
             >
-              <X className="h-3 w-3" />
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>

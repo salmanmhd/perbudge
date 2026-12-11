@@ -11,6 +11,8 @@ export async function getAllTransactions(filters?: {
   search?: string;
   page?: number;
   limit?: number;
+  /** Exact category (case-insensitive), e.g. from "Where it went". */
+  categoryExact?: string;
   /** Lowercase category names to leave out. */
   hide?: string[];
   /** Inclusive date window. */
@@ -18,7 +20,7 @@ export async function getAllTransactions(filters?: {
   to?: Date;
 }) {
   const userObjectId = await ensureUserInDb();
-  if (!userObjectId) return { transactions: [], total: 0 };
+  if (!userObjectId) return { transactions: [], total: 0, totals: { income: 0, expense: 0 } };
 
   const page = filters?.page || 1;
   const limit = filters?.limit || 20;
@@ -33,6 +35,9 @@ export async function getAllTransactions(filters?: {
     query.category = { $regex: filters.category, $options: "i" };
   }
   const and: mongoose.QueryFilter<ITransaction>[] = [];
+  if (filters?.categoryExact) {
+    and.push({ category: { $in: hiddenRegexes([filters.categoryExact]) } });
+  }
   if (filters?.hide?.length) {
     and.push({ category: { $nin: hiddenRegexes(filters.hide) } });
   }
@@ -51,14 +56,24 @@ export async function getAllTransactions(filters?: {
     ];
   }
 
-  const [transactions, total] = await Promise.all([
+  const [transactions, total, sums] = await Promise.all([
     Transaction.find(query).sort({ date: -1 }).skip(skip).limit(limit).lean(),
     Transaction.countDocuments(query),
+    Transaction.aggregate<{ _id: string; total: number }>([
+      { $match: query },
+      { $group: { _id: "$type", total: { $sum: "$amount" } } },
+    ]),
   ]);
+  const totals = { income: 0, expense: 0 };
+  for (const r of sums) {
+    if (r._id === "income") totals.income = r.total;
+    if (r._id === "expense") totals.expense = r.total;
+  }
 
   return {
     transactions: JSON.parse(JSON.stringify(transactions)),
     total,
+    totals,
     totalPages: Math.ceil(total / limit),
     currentPage: page,
   };

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { usePendingNav } from "@/components/dashboard/pending-nav";
 import { Button } from "@/components/ui/button";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { useCategories } from "@/components/categories/categories-provider";
 import { CategoryIcon } from "@/components/category-icon";
 import { HIDE_PARAM, HIDE_STORAGE_KEY, parseHidden } from "@/lib/hidden-categories";
-import { EyeOff } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 
 /**
  * Pick categories to hide from a list. The choice lives in the `hide` URL param
@@ -15,7 +16,7 @@ import { EyeOff } from "lucide-react";
  * and Summary.
  */
 export function CategoryVisibility() {
-  const router = useRouter();
+  const router = usePendingNav();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const categories = useCategories();
@@ -47,7 +48,7 @@ export function CategoryVisibility() {
     if (saved.length) {
       const params = new URLSearchParams(searchParams.toString());
       params.set(HIDE_PARAM, saved.join(","));
-      router.replace(`${pathname}?${params.toString()}`);
+      router.push(`${pathname}?${params.toString()}`, { replace: true });
     }
   }, [pathname, router, searchParams]);
 
@@ -57,8 +58,8 @@ export function CategoryVisibility() {
 
   return (
     <ResponsiveModal
-      title="Show or hide categories"
-      description="Hidden categories are left out of the list and the totals."
+      title="Categories"
+      description="Untick a category to leave it out of the list and the totals."
       trigger={
         <Button
           variant={hidden.length ? "default" : "outline"}
@@ -66,8 +67,8 @@ export function CategoryVisibility() {
           className="rounded-full text-xs h-8 gap-1.5"
           onClick={() => setDraft(hidden)}
         >
-          <EyeOff className="h-3.5 w-3.5" />
-          {hidden.length ? `${hidden.length} hidden` : "Hide categories"}
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          {hidden.length ? `Categories · ${hidden.length} hidden` : "Categories"}
         </Button>
       }
     >
