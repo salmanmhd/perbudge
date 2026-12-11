@@ -18,7 +18,8 @@ import {
   handleCategoryCommand,
   handlePendingCategoryReply,
 } from "@/lib/telegram-categories";
-import { handleFeatureCallback, handleFeatureCommand, FEATURE_HELP } from "@/lib/telegram-features";
+import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
+import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
   sendTelegramMessage,
@@ -259,6 +260,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      if (await handleHelpCallback(chatId, messageId, callbackQueryId, data)) {
+        return NextResponse.json({ ok: true });
+      }
+
       if (data.startsWith("cm:")) {
         await handleCategoryCallback(user, chatId, messageId, callbackQueryId, data);
         return NextResponse.json({ ok: true });
@@ -437,6 +442,7 @@ export async function POST(req: NextRequest) {
           `✅ Account linked! Hi${nameGreeting}, send an expense like \`250 biryani\` or \`150 coffee #food\` to log it immediately.`,
           { parse_mode: "Markdown" }
         );
+        await sendHelp(chatId).catch(() => {});
       } else {
         await sendTelegramMessage(
           chatId,
@@ -484,30 +490,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (command === "/help") {
-      const helpText =
-        `💡 *Perbudge Telegram Bot Guide*\n\n` +
-        `*How to Log Expenses:*\n` +
-        `Send a quick message anytime:\n` +
-        `• \`250 biryani\` — quick expense\n` +
-        `• \`150 coffee #food\` — specify category\n` +
-        `• \`500 petrol yest\` — backdate to yesterday\n` +
-        `• \`1200 wifi #bills 18/10\` — backdate to Oct 18\n` +
-        `• \`+5000 salary\` — log income\n\n` +
-        `*Commands:*\n` +
-        `• /today — Today's total spending & items\n` +
-        `• /last — View your last 5 logged expenses\n` +
-        `• /analysis — Monthly breakdown & top categories\n` +
-        `• /month — Quick total spend for this month\n` +
-        `• /insights — Spending insights (/insights off mutes the daily one)\n` +
-        `• /categories — Add, rename, retype or delete categories\n` +
-        FEATURE_HELP.replace(/</g, "").replace(/>/g, "") + `\n` +
-        `• /help — Show this help message\n\n` +
-        `*Shortcuts:*\n` +
-        `• \`#<category>\` — Category tag (#food, #bills, #travel, etc.)\n` +
-        `• \`yest\` or \`yesterday\` — Backdate 1 day\n` +
-        `• \`DD/MM\` — Set specific date (e.g. \`18/10\`)`;
-
-      await sendTelegramMessage(chatId, helpText, { parse_mode: "Markdown" });
+      await sendHelp(chatId);
       return NextResponse.json({ ok: true });
     }
 

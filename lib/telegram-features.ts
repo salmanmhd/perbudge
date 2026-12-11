@@ -177,14 +177,6 @@ async function askAi(user: TgUser, question: string): Promise<string> {
 
 /* ── Command + callback entry points ──────────────────────────── */
 
-export const FEATURE_HELP =
-  "• /emi — Loans & EMIs, mark one paid\n" +
-  "• /owed — Who owes whom, settle up\n" +
-  "• /lent 500 Rahul — They owe you\n" +
-  "• /borrowed 500 Rahul — You owe them\n" +
-  "• /budget — Safe-to-spend & category limits\n" +
-  "• /ask <question> — Ask AI about your money";
-
 /** Returns true when the command was handled. */
 export async function handleFeatureCommand(
   user: TgUser,

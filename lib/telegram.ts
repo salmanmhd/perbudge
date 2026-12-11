@@ -141,7 +141,7 @@ export const BOT_COMMANDS = [
   { command: "borrowed", description: "You owe them: /borrowed 500 Rahul" },
   { command: "ask", description: "Ask AI about your money" },
   { command: "categories", description: "Manage your categories" },
-  { command: "help", description: "How to log expenses" },
+  { command: "help", description: "Everything the bot can do" },
 ];
 
 /** Registers the command menu (idempotent, safe to call repeatedly). */
