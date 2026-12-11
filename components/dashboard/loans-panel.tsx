@@ -206,12 +206,14 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
               disabled={paying}
               onClick={async () => {
                 setPaying(true);
-                const res = await payEmi(loan._id);
-                if (!res.success) {
-                  alert(res.error);
+                try {
+                  const res = await payEmi(loan._id);
+                  if (!res.success) alert(res.error);
+                  else onDone();
+                } catch {
+                  alert("Failed to record EMI payment.");
+                } finally {
                   setPaying(false);
-                } else {
-                  onDone();
                 }
               }}
             >
