@@ -1,10 +1,11 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, X } from "lucide-react";
 import { useState } from "react";
+import { CategoryVisibility } from "@/components/filters/category-visibility";
 
 const typeFilters = [
   { value: "all", label: "All" },
@@ -15,6 +16,7 @@ const typeFilters = [
 
 export function TransactionFilters() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const currentType = searchParams.get("type") || "all";
   const currentSearch = searchParams.get("search") || "";
@@ -28,7 +30,7 @@ export function TransactionFilters() {
       params.delete(key);
     }
     params.delete("page"); // reset page on filter change
-    router.push(`/dashboard/transactions?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -44,7 +46,7 @@ export function TransactionFilters() {
   return (
     <div className="flex flex-col sm:flex-row gap-3">
       {/* Type filter pills */}
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {typeFilters.map((f) => (
           <Button
             key={f.value}
@@ -56,6 +58,7 @@ export function TransactionFilters() {
             {f.label}
           </Button>
         ))}
+        <CategoryVisibility />
       </div>
 
       {/* Search */}
@@ -65,7 +68,7 @@ export function TransactionFilters() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search category, counterparty..."
+            placeholder="Search note, category, person..."
             className="pl-8 h-8 w-[220px] text-xs"
           />
           {search && (

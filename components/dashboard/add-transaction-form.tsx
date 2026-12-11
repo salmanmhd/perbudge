@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { parseTransactionNLP } from "@/app/actions/transaction";
@@ -36,6 +37,7 @@ export function AddTransactionForm() {
     register,
     handleSubmit,
     setValue,
+    control,
     reset,
     formState: { errors, isSubmitting },
   } = useForm<FormInput, unknown, FormData>({
@@ -49,6 +51,7 @@ export function AddTransactionForm() {
       date: new Date().toISOString().split("T")[0],
     },
   });
+  const dateValue = useWatch({ control, name: "date" });
 
   const handleNlpParse = async () => {
     if (!nlpText.trim()) return;
@@ -262,7 +265,12 @@ export function AddTransactionForm() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="date">Date</Label>
-                <Input id="date" type="date" {...register("date")} />
+                <DatePicker
+                  id="date"
+                  value={dateValue}
+                  onChange={(v) => setValue("date", v, { shouldDirty: true })}
+                  disableFuture
+                />
               </div>
               <div className="flex items-end pb-1">
                 <label className="flex items-center gap-2 cursor-pointer">

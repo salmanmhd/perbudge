@@ -3,6 +3,7 @@
 import { ensureUserInDb } from "./dashboard-data";
 import type mongoose from "mongoose";
 import Transaction, { type ITransaction } from "@/lib/models/transaction";
+import { hiddenRegexes } from "@/lib/hidden-categories";
 
 export async function getAllTransactions(filters?: {
   type?: string;
@@ -10,6 +11,11 @@ export async function getAllTransactions(filters?: {
   search?: string;
   page?: number;
   limit?: number;
+  /** Lowercase category names to leave out. */
+  hide?: string[];
+  /** Inclusive date window. */
+  from?: Date;
+  to?: Date;
 }) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { transactions: [], total: 0 };
@@ -26,10 +32,22 @@ export async function getAllTransactions(filters?: {
   if (filters?.category) {
     query.category = { $regex: filters.category, $options: "i" };
   }
+  const and: mongoose.QueryFilter<ITransaction>[] = [];
+  if (filters?.hide?.length) {
+    and.push({ category: { $nin: hiddenRegexes(filters.hide) } });
+  }
+  if (filters?.from || filters?.to) {
+    query.date = {
+      ...(filters.from ? { $gte: filters.from } : {}),
+      ...(filters.to ? { $lte: filters.to } : {}),
+    };
+  }
+  if (and.length) query.$and = and;
   if (filters?.search) {
     query.$or = [
       { category: { $regex: filters.search, $options: "i" } },
       { counterparty: { $regex: filters.search, $options: "i" } },
+      { note: { $regex: filters.search, $options: "i" } },
     ];
   }
 

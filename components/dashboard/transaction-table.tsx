@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Trash2, ChevronLeft, ChevronRight, CreditCard, Banknote } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { deleteTransaction } from "@/lib/actions/transaction-list";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
 
 interface Transaction {
@@ -42,6 +42,7 @@ export function TransactionTable({
   currentPage,
 }: TransactionTableProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
 
   const formatCurrency = (amount: number) =>
@@ -71,7 +72,7 @@ export function TransactionTable({
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(window.location.search);
     params.set("page", String(page));
-    router.push(`/dashboard/transactions?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`);
   };
 
   if (!transactions.length) {

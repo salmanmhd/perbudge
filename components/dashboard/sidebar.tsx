@@ -17,7 +17,6 @@ import {
   Landmark,
   Users,
   PiggyBank,
-  BarChart3,
   MoreHorizontal,
   X,
 } from "lucide-react"
@@ -42,7 +41,6 @@ const MONEY: NavItem[] = [
   { href: "/dashboard/loans", label: "EMIs & Loans", icon: Landmark },
   { href: "/dashboard/owed", label: "Money Owed", icon: Users },
   { href: "/dashboard/budget", label: "Budget", icon: PiggyBank },
-  { href: "/dashboard/summary", label: "Summary", icon: BarChart3 },
 ]
 
 const AI: NavItem[] = [

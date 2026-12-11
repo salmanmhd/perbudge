@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MonthPicker } from "@/components/ui/month-picker";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const PERIOD_KEYS = ["month", "from", "to", "page"];
 
 export function PeriodPicker({
   mode,
@@ -21,29 +23,32 @@ export function PeriodPicker({
   to: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [tab, setTab] = useState(mode);
-  const [rFrom, setFrom] = useState(from);
-  const [rTo, setTo] = useState(to);
 
   const [y, m] = month.split("-").map(Number);
   const now = new Date();
-  const isCurrent = y === now.getFullYear() && m === now.getMonth() + 1;
-  const go = (qs: string) => router.push(`/dashboard/summary?${qs}`);
+  const thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const isCurrent = month === thisMonth && mode === "month";
+
+  /** Navigate with a new period, keeping other filters (type, search, hidden categories). */
+  const go = (period: Record<string, string>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const k of PERIOD_KEYS) params.delete(k);
+    for (const [k, v] of Object.entries(period)) params.set(k, v);
+    const qs = params.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
   const shiftMonth = (delta: number) => {
     const d = new Date(y, m - 1 + delta, 1);
-    go(`month=${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    go({ month: `${d.getFullYear()}-${pad(d.getMonth() + 1)}` });
   };
   const preset = (daysBack: number) => {
-    const end = new Date();
     const start = new Date();
     start.setDate(start.getDate() - (daysBack - 1));
-    go(`from=${ymd(start)}&to=${ymd(end)}`);
+    go({ from: ymd(start), to: ymd(new Date()) });
   };
-
-  const monthLabel = new Date(y, m - 1, 1).toLocaleDateString("en-IN", {
-    month: "long",
-    year: "numeric",
-  });
 
   return (
     <div className="rounded-2xl border border-border/60 p-3 space-y-3">
@@ -62,50 +67,34 @@ export function PeriodPicker({
       </div>
 
       {tab === "month" ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="font-semibold min-w-[130px] text-center hidden sm:inline">
-            {mode === "month" ? monthLabel : "Pick a month"}
-          </span>
-          <Input
-            type="month"
-            aria-label="Choose month"
-            value={month}
-            onChange={(e) => e.target.value && go(`month=${e.target.value}`)}
-            className="h-10 w-[150px]"
-          />
+          <MonthPicker value={month} max={thisMonth} onChange={(v) => go({ month: v })} />
           <Button
             variant="outline"
             size="icon"
             aria-label="Next month"
-            disabled={isCurrent && mode === "month"}
+            disabled={month >= thisMonth}
             onClick={() => shiftMonth(1)}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
-          {!(isCurrent && mode === "month") && (
-            <Button variant="ghost" size="sm" onClick={() => go("")}>
+          {!isCurrent && (
+            <Button variant="ghost" size="sm" onClick={() => go({})}>
               This month
             </Button>
           )}
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="text-xs text-muted-foreground space-y-1">
-              <span>From</span>
-              <Input type="date" value={rFrom} max={rTo} onChange={(e) => setFrom(e.target.value)} className="h-10" />
-            </label>
-            <label className="text-xs text-muted-foreground space-y-1">
-              <span>To</span>
-              <Input type="date" value={rTo} min={rFrom} onChange={(e) => setTo(e.target.value)} className="h-10" />
-            </label>
-            <Button className="h-10" disabled={!rFrom || !rTo} onClick={() => go(`from=${rFrom}&to=${rTo}`)}>
-              Show
-            </Button>
-          </div>
+          <DateRangePicker
+            from={mode === "range" ? from : undefined}
+            to={mode === "range" ? to : undefined}
+            onChange={(f, t) => go({ from: f, to: t })}
+            disableFuture
+          />
           <div className="flex flex-wrap gap-1.5">
             {[
               ["Last 7 days", 7],
@@ -117,11 +106,7 @@ export function PeriodPicker({
                 {label}
               </Button>
             ))}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => go(`from=${now.getFullYear()}-01-01&to=${ymd(now)}`)}
-            >
+            <Button variant="outline" size="sm" onClick={() => go({ from: `${now.getFullYear()}-01-01`, to: ymd(now) })}>
               This year
             </Button>
           </div>

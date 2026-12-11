@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { PeriodSummary } from "@/lib/actions/summary";
+import type { PeriodSummary } from "@/lib/period-summary";
 import { formatINR } from "@/lib/finance";
 import { CategoryIcon } from "@/components/category-icon";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
@@ -160,7 +160,7 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           <Card className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Biggest expenses</h2>
-              <Link href="/dashboard/transactions" className="text-xs text-muted-foreground hover:underline">
+              <Link href="#all-transactions" className="text-xs text-muted-foreground hover:underline">
                 All transactions
               </Link>
             </div>
