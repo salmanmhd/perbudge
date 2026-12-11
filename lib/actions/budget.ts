@@ -9,11 +9,12 @@ import { getMonthlyEmiTotal } from "@/lib/actions/loans";
 import User from "@/lib/models/user";
 import Transaction from "@/lib/models/transaction";
 import Ledger from "@/lib/models/ledger";
-import { ledgerOutstanding } from "@/lib/finance";
+import Loan from "@/lib/models/loan";
+import { ledgerOutstanding, loanRemainingEmis } from "@/lib/finance";
 import { bucketForCategory, round2, type BudgetBucket } from "@/lib/finance";
 import type { ICategoryBudget, BudgetMethod, IUser, IPlannedExpense } from "@/lib/models/user";
 
-/** An open owed/lent entry due by the end of this month (overdue included). */
+/** An open owed/lent entry that has a due date. */
 export interface ForecastDue {
   id: string;
   name: string;
@@ -26,8 +27,10 @@ export interface MonthForecast {
   planned: IPlannedExpense[];
   includePayable: boolean;
   includeReceivable: boolean;
-  payableDue: ForecastDue[];
-  receivableDue: ForecastDue[];
+  /** All open dues with a due date; the client picks the ones in the chosen month. */
+  dues: ForecastDue[];
+  /** Active loans; EMI counts for month offset k while remainingEmis > k. */
+  loans: { name: string; emiAmount: number; remainingEmis: number }[];
 }
 
 export interface CategoryBudgetView {
@@ -71,30 +74,30 @@ export interface BudgetPlan {
   forecast: MonthForecast;
 }
 
-async function dueThisMonth(userObjectId: mongoose.Types.ObjectId) {
-  const now = new Date();
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-  const rows = await Ledger.find({
-    userId: userObjectId,
-    status: "open",
-    dueDate: { $lte: endOfMonth },
-  })
-    .sort({ dueDate: 1 })
-    .lean();
-  const payableDue: ForecastDue[] = [];
-  const receivableDue: ForecastDue[] = [];
-  for (const r of rows) {
-    const d: ForecastDue = {
+async function forecastInputs(userObjectId: mongoose.Types.ObjectId) {
+  const [rows, loans] = await Promise.all([
+    Ledger.find({ userId: userObjectId, status: "open", dueDate: { $exists: true, $ne: null } })
+      .sort({ dueDate: 1 })
+      .lean(),
+    Loan.find({ userId: userObjectId, status: "active" }).lean(),
+  ]);
+  const dues: ForecastDue[] = rows
+    .map((r) => ({
       id: String(r._id),
       name: r.counterpartyName,
       amount: ledgerOutstanding(r),
       dueISO: new Date(r.dueDate!).toISOString(),
       direction: r.direction,
-    };
-    if (d.amount <= 0) continue;
-    (r.direction === "payable" ? payableDue : receivableDue).push(d);
-  }
-  return { payableDue, receivableDue };
+    }))
+    .filter((d) => d.amount > 0);
+  return {
+    dues,
+    loans: loans.map((l) => ({
+      name: l.name,
+      emiAmount: l.emiAmount,
+      remainingEmis: loanRemainingEmis(l),
+    })),
+  };
 }
 
 async function monthCategorySpend(userObjectId: mongoose.Types.ObjectId): Promise<Record<string, number>> {
@@ -145,8 +148,8 @@ export async function getBudgetPlan(): Promise<BudgetPlan> {
       planned: [],
       includePayable: true,
       includeReceivable: false,
-      payableDue: [],
-      receivableDue: [],
+      dues: [],
+      loans: [],
     },
   };
   if (!userObjectId || !userId) return empty;
@@ -155,7 +158,7 @@ export async function getBudgetPlan(): Promise<BudgetPlan> {
     User.findOne({ clerkId: userId }).lean(),
     monthCategorySpend(userObjectId),
     getMonthlyEmiTotal(),
-    dueThisMonth(userObjectId),
+    forecastInputs(userObjectId),
   ]);
 
   const income = user?.monthlyIncome || 0;
