@@ -13,6 +13,7 @@ import { useCategories } from "@/components/categories/categories-provider";
 import { CategoryIcon } from "@/components/category-icon";
 import { formatINR, sanitizeAmountInput } from "@/lib/finance";
 import { BudgetCoach } from "@/components/dashboard/budget-coach";
+import { MonthForecast } from "@/components/dashboard/month-forecast";
 import {
   Loader2,
   Pencil,
@@ -68,6 +69,9 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
         <>
           {/* Money flow — the centrepiece */}
           <MoneyFlow plan={plan} savingsRate={savingsRate} />
+
+          {/* Month forecast — planned outflows, EMIs, dues */}
+          <MonthForecast plan={plan} />
 
           {/* Pace projection */}
           <PaceCard plan={plan} />

@@ -8,8 +8,27 @@ import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import { getMonthlyEmiTotal } from "@/lib/actions/loans";
 import User from "@/lib/models/user";
 import Transaction from "@/lib/models/transaction";
+import Ledger from "@/lib/models/ledger";
+import { ledgerOutstanding } from "@/lib/finance";
 import { bucketForCategory, round2, type BudgetBucket } from "@/lib/finance";
-import type { ICategoryBudget, BudgetMethod, IUser } from "@/lib/models/user";
+import type { ICategoryBudget, BudgetMethod, IUser, IPlannedExpense } from "@/lib/models/user";
+
+/** An open owed/lent entry due by the end of this month (overdue included). */
+export interface ForecastDue {
+  id: string;
+  name: string;
+  amount: number;
+  dueISO: string;
+  direction: "receivable" | "payable";
+}
+
+export interface MonthForecast {
+  planned: IPlannedExpense[];
+  includePayable: boolean;
+  includeReceivable: boolean;
+  payableDue: ForecastDue[];
+  receivableDue: ForecastDue[];
+}
 
 export interface CategoryBudgetView {
   category: string;
@@ -49,6 +68,33 @@ export interface BudgetPlan {
   discretionaryBudget: number;
   /** discretionaryBudget − everyday spend so far (can go negative). */
   safeToSpendLeft: number;
+  forecast: MonthForecast;
+}
+
+async function dueThisMonth(userObjectId: mongoose.Types.ObjectId) {
+  const now = new Date();
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const rows = await Ledger.find({
+    userId: userObjectId,
+    status: "open",
+    dueDate: { $lte: endOfMonth },
+  })
+    .sort({ dueDate: 1 })
+    .lean();
+  const payableDue: ForecastDue[] = [];
+  const receivableDue: ForecastDue[] = [];
+  for (const r of rows) {
+    const d: ForecastDue = {
+      id: String(r._id),
+      name: r.counterpartyName,
+      amount: ledgerOutstanding(r),
+      dueISO: new Date(r.dueDate!).toISOString(),
+      direction: r.direction,
+    };
+    if (d.amount <= 0) continue;
+    (r.direction === "payable" ? payableDue : receivableDue).push(d);
+  }
+  return { payableDue, receivableDue };
 }
 
 async function monthCategorySpend(userObjectId: mongoose.Types.ObjectId): Promise<Record<string, number>> {
@@ -95,13 +141,21 @@ export async function getBudgetPlan(): Promise<BudgetPlan> {
     savingsTargetAmount: 0,
     discretionaryBudget: 0,
     safeToSpendLeft: 0,
+    forecast: {
+      planned: [],
+      includePayable: true,
+      includeReceivable: false,
+      payableDue: [],
+      receivableDue: [],
+    },
   };
   if (!userObjectId || !userId) return empty;
 
-  const [user, spendByCategory, monthlyEmiTotal] = await Promise.all([
+  const [user, spendByCategory, monthlyEmiTotal, dues] = await Promise.all([
     User.findOne({ clerkId: userId }).lean(),
     monthCategorySpend(userObjectId),
     getMonthlyEmiTotal(),
+    dueThisMonth(userObjectId),
   ]);
 
   const income = user?.monthlyIncome || 0;
@@ -156,6 +210,12 @@ export async function getBudgetPlan(): Promise<BudgetPlan> {
     savingsTargetAmount,
     discretionaryBudget,
     safeToSpendLeft,
+    forecast: {
+      planned: (user?.plannedExpenses || []).map((p) => ({ label: p.label, amount: p.amount })),
+      includePayable: user?.forecastIncludePayable ?? true,
+      includeReceivable: user?.forecastIncludeReceivable ?? false,
+      ...dues,
+    },
   };
 }
 
@@ -165,6 +225,9 @@ export async function updateBudgetPlan(data: {
   savingsTargetPct?: number;
   financialGoals?: string;
   categoryBudgets?: ICategoryBudget[];
+  plannedExpenses?: IPlannedExpense[];
+  forecastIncludePayable?: boolean;
+  forecastIncludeReceivable?: boolean;
 }) {
   const { userId } = await auth();
   if (!userId) return { success: false, error: "Unauthorized" };
@@ -180,6 +243,15 @@ export async function updateBudgetPlan(data: {
       category: cb.category,
       limit: round2(Number(cb.limit) || 0),
     }));
+
+  if (data.plannedExpenses !== undefined)
+    update.plannedExpenses = data.plannedExpenses
+      .map((p) => ({ label: String(p.label).trim().slice(0, 60), amount: round2(Number(p.amount) || 0) }))
+      .filter((p) => p.label && p.amount > 0);
+  if (data.forecastIncludePayable !== undefined)
+    update.forecastIncludePayable = !!data.forecastIncludePayable;
+  if (data.forecastIncludeReceivable !== undefined)
+    update.forecastIncludeReceivable = !!data.forecastIncludeReceivable;
 
   await User.updateOne({ clerkId: userId }, { $set: update });
   revalidatePath("/dashboard/budget");

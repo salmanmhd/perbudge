@@ -7,6 +7,12 @@ export interface ICategoryBudget {
   limit: number;
 }
 
+/** A fixed monthly outflow the user plans for (rent, send home, groceries…). */
+export interface IPlannedExpense {
+  label: string;
+  amount: number;
+}
+
 export interface IUser extends Document {
   clerkId: string;
   email: string;
@@ -18,6 +24,12 @@ export interface IUser extends Document {
   monthlyIncome?: number;
   budgetMethod?: BudgetMethod;
   categoryBudgets?: ICategoryBudget[];
+  /** Month forecast: planned monthly outflows */
+  plannedExpenses?: IPlannedExpense[];
+  /** Month forecast: count dues I owe (payable) falling due this month */
+  forecastIncludePayable?: boolean;
+  /** Month forecast: count money owed to me (receivable) falling due this month */
+  forecastIncludeReceivable?: boolean;
   /** Target % of income to save each month */
   savingsTargetPct?: number;
   /** Free-text goals the user is working toward, fed to the AI */
@@ -45,6 +57,14 @@ const CategoryBudgetSchema = new Schema<ICategoryBudget>(
   { _id: false }
 );
 
+const PlannedExpenseSchema = new Schema<IPlannedExpense>(
+  {
+    label: { type: String, required: true },
+    amount: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
 const UserSchema = new Schema<IUser>(
   {
     clerkId: { type: String, required: true, unique: true },
@@ -60,6 +80,9 @@ const UserSchema = new Schema<IUser>(
     },
     categoryBudgets: { type: [CategoryBudgetSchema], default: [] },
     savingsTargetPct: { type: Number, default: 20 },
+    plannedExpenses: { type: [PlannedExpenseSchema], default: [] },
+    forecastIncludePayable: { type: Boolean, default: true },
+    forecastIncludeReceivable: { type: Boolean, default: false },
     financialGoals: { type: String },
     weeklyReportEnabled: { type: Boolean, default: true },
     telegramDailyInsights: { type: Boolean, default: true },

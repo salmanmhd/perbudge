@@ -80,21 +80,25 @@ export function LoansPanel({
           {active.map((l) => (
             <LoanCard key={l._id} loan={l} onDone={() => router.refresh()} />
           ))}
-          {closed.length > 0 && (
-            <>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider pt-4">
-                Closed
-              </p>
-              {closed.map((l) => (
-                <LoanCard key={l._id} loan={l} onDone={() => router.refresh()} />
-              ))}
-            </>
-          )}
         </div>
       )}
 
       {/* Payoff trajectory — how the debt melts month by month */}
       {active.length > 0 && <LoanTrajectoryChart trajectory={trajectory} />}
+
+      {/* Completed loans — kept at the very bottom, faded */}
+      {closed.length > 0 && (
+        <div className="space-y-3">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            Completed
+          </p>
+          {closed.map((l) => (
+            <div key={l._id} className="opacity-50 hover:opacity-80 transition-opacity">
+              <LoanCard loan={l} onDone={() => router.refresh()} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
