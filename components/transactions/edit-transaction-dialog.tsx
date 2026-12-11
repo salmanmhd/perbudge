@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useCategories } from "@/components/categories/categories-provider";
 import { categoriesForType, findCategory } from "@/lib/categories";
 import { updateTransaction } from "@/lib/actions/transaction-db";
@@ -34,9 +41,6 @@ function toLocalISO(dateString: string) {
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;
 }
-
-const selectCls =
-  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function EditTransactionDialog({
   tx,
@@ -108,6 +112,10 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
       setError("Enter an amount greater than 0");
       return;
     }
+    if (!note.trim()) {
+      setError("Add a short description");
+      return;
+    }
     setError(null);
 
     // Keep the original time of day; only move the calendar date.
@@ -176,28 +184,33 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
 
       <div className="space-y-1.5">
         <Label htmlFor="edit-category">Category</Label>
-        <select
-          id="edit-category"
-          className={selectCls}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          {options.map((c) => (
-            <option key={c.id} value={c.label}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger id="edit-category" className="h-11">
+            <SelectValue placeholder="Pick a category" />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((c) => (
+              <SelectItem key={c.id} value={c.label}>
+                {c.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="edit-note">Note</Label>
-        <Input id="edit-note" value={note} onChange={(e) => setNote(e.target.value)} />
+        <Label htmlFor="edit-note">Description</Label>
+        <Input
+          id="edit-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="What was it? e.g. Milk, Petrol, Rent"
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="edit-counterparty">Counterparty</Label>
+          <Label htmlFor="edit-counterparty">Paid to / from (optional)</Label>
           <Input
             id="edit-counterparty"
             value={counterparty}
@@ -206,15 +219,15 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-mode">Paid with</Label>
-          <select
-            id="edit-mode"
-            className={selectCls}
-            value={paymentMode}
-            onChange={(e) => setPaymentMode(e.target.value as PayMode)}
-          >
-            <option value="cash">Cash / UPI</option>
-            <option value="credit_card">Credit card</option>
-          </select>
+          <Select value={paymentMode} onValueChange={(v) => setPaymentMode(v as PayMode)}>
+            <SelectTrigger id="edit-mode" className="h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="cash">Cash / UPI</SelectItem>
+              <SelectItem value="credit_card">Credit card</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

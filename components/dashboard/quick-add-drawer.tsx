@@ -73,6 +73,8 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   const [accountId, setAccountId] = useState<string>("");
   const [cards, setCards] = useState<AccountView[]>([]);
   const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState(false);
+  const noteRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -100,6 +102,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
     setPaymentMode("cash");
     setAccountId("");
     setNote("");
+    setNoteError(false);
     setDate(new Date().toISOString().split("T")[0]);
     setNlpMode(false);
     setNlpText("");
@@ -116,6 +119,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       setCategory(result.data.category);
       setType(result.data.type);
       if (result.data.paymentMode) setPaymentMode(result.data.paymentMode);
+      setNote(String(result.data.description || nlpText).trim().slice(0, 80));
       setNlpMode(false);
       setStep("details"); // Skip to details for confirmation
     } else {
@@ -152,6 +156,11 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
 
   const handleSubmit = async () => {
     if (!amount || !category) return;
+    if (!note.trim()) {
+      setNoteError(true);
+      noteRef.current?.focus();
+      return;
+    }
     setIsSubmitting(true);
 
     const result = await createTransaction({
@@ -160,7 +169,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       type,
       paymentMode,
       accountId: paymentMode === "credit_card" && accountId ? accountId : undefined,
-      note: note || undefined,
+      note: note.trim(),
       isRecurring: false,
       date,
     });
@@ -510,17 +519,25 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
             </div>
           )}
 
-          {/* Note */}
+          {/* Description (required) */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-muted-foreground">
-              Note (optional)
+            <label htmlFor="qa-note" className="text-sm font-medium text-muted-foreground">
+              Description
             </label>
             <Input
+              id="qa-note"
+              ref={noteRef}
               value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Add a quick note..."
-              className="h-10"
+              onChange={(e) => {
+                setNote(e.target.value);
+                if (noteError && e.target.value.trim()) setNoteError(false);
+              }}
+              placeholder="What was it? e.g. Milk, Petrol, Rent"
+              aria-invalid={noteError}
+              autoFocus
+              className={`h-10 ${noteError ? "border-destructive focus-visible:ring-destructive/30" : ""}`}
             />
+            {noteError && <p className="text-xs text-destructive">Add a short description.</p>}
           </div>
 
           {/* Date */}

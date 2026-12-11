@@ -105,12 +105,11 @@ export function TransactionTable({
                 <div className="w-10 h-10 rounded-xl bg-muted/80 flex items-center justify-center shrink-0">
                   <CategoryIcon name={tx.category} colored className="h-5 w-5" />
                 </div>
-                <div className="space-y-1">
-                  <p className="font-medium">{tx.category}</p>
-                  {tx.note && (
-                    <p className="text-xs text-muted-foreground">{tx.note}</p>
-                  )}
-                  <div className="flex items-center gap-2">
+                <div className="space-y-1 min-w-0">
+                  <p className="font-medium break-words">{tx.note || tx.category}</p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <p className="text-xs text-muted-foreground capitalize">{tx.category}</p>
+                    <span className="text-muted-foreground">·</span>
                     <p className="text-xs text-muted-foreground">{formatDate(tx.date)}</p>
                     {tx.counterparty && (
                       <>
@@ -163,8 +162,8 @@ export function TransactionTable({
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
               <TableHead className="w-[120px]">Date</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Counterparty</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead>Paid to / from</TableHead>
               <TableHead>Type</TableHead>
               <TableHead className="text-right">Amount</TableHead>
               <TableHead className="w-[96px]"></TableHead>
@@ -179,9 +178,9 @@ export function TransactionTable({
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <CategoryIcon name={tx.category} colored className="h-4 w-4 shrink-0" />
-                    <div>
-                      <p className="font-medium">{tx.category}</p>
-                      {tx.note && <p className="text-xs text-muted-foreground">{tx.note}</p>}
+                    <div className="min-w-0">
+                      <p className="font-medium">{tx.note || tx.category}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{tx.category}</p>
                     </div>
                   </div>
                 </TableCell>

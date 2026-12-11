@@ -29,6 +29,11 @@ export async function createTransaction(data: {
       return { success: false, error: "Amount must be greater than 0." };
     }
 
+    const note = data.note?.trim();
+    if (!note) {
+      return { success: false, error: "Add a short description." };
+    }
+
     const newTx = await Transaction.create({
       userId: userObjectId,
       amount,
@@ -36,7 +41,7 @@ export async function createTransaction(data: {
       type: data.type,
       paymentMode: data.paymentMode || "cash",
       accountId: data.accountId || undefined,
-      note: data.note,
+      note,
       counterparty: data.counterparty,
       isRecurring: data.isRecurring,
       date: data.date ? new Date(data.date) : new Date(),
@@ -94,7 +99,11 @@ export async function updateTransaction(
     if (data.category !== undefined) updateFields.category = data.category;
     if (data.type !== undefined) updateFields.type = data.type;
     if (data.paymentMode !== undefined) updateFields.paymentMode = data.paymentMode;
-    if (data.note !== undefined) updateFields.note = data.note;
+    if (data.note !== undefined) {
+      const note = data.note.trim();
+      if (!note) return { success: false, error: "Add a short description." };
+      updateFields.note = note;
+    }
     if (data.counterparty !== undefined) updateFields.counterparty = data.counterparty;
     if (data.isRecurring !== undefined) updateFields.isRecurring = data.isRecurring;
     if (data.date !== undefined) updateFields.date = new Date(data.date);

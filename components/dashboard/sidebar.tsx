@@ -24,6 +24,7 @@ import { useState } from "react"
 import { useIsClient } from "@/hooks/use-media-query"
 import { QuickAddDrawer } from "@/components/dashboard/quick-add-drawer"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
+import { InstallAppButton } from "@/components/pwa/install-app-button"
 
 type NavItem = {
   href: string
@@ -123,6 +124,7 @@ export function DashboardNavigation() {
             label: "Settings",
             icon: Settings,
           })}
+          <InstallAppButton className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10 [&>span]:whitespace-nowrap [&>span]:opacity-0 [&>span]:transition-opacity [&>span]:duration-300 group-hover:[&>span]:opacity-100" />
           {mounted && (
             <button
               onClick={() =>
@@ -237,6 +239,7 @@ export function DashboardNavigation() {
               </Link>
             ))}
           </div>
+          <InstallAppButton className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-primary/40 bg-primary/10 p-3 text-sm font-semibold text-primary" />
           {mounted && (
             <button
               onClick={() => {
