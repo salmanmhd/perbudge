@@ -193,3 +193,27 @@ export async function getTelegramWebhookInfo() {
 
   return await res.json();
 }
+
+/** Shows "typing…" in the chat. Telegram clears it after ~5s or on the next message. */
+export async function sendChatAction(chatId: number | string, action: "typing" = "typing") {
+  const token = getBotToken();
+  await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendChatAction`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, action }),
+  }).catch(() => {});
+}
+
+/**
+ * Keeps "typing…" visible while slow work (AI calls) runs, refreshing it every
+ * 4s since Telegram drops it after ~5s.
+ */
+export async function withTyping<T>(chatId: number | string, work: () => Promise<T>): Promise<T> {
+  void sendChatAction(chatId);
+  const timer = setInterval(() => void sendChatAction(chatId), 4000);
+  try {
+    return await work();
+  } finally {
+    clearInterval(timer);
+  }
+}

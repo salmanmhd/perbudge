@@ -24,6 +24,7 @@ import {
   answerCallbackQuery,
   editTelegramMessageText,
   sendTelegramMessage,
+  withTyping,
   type InlineKeyboardMarkup,
 } from "@/lib/telegram";
 
@@ -245,7 +246,8 @@ export async function handleFeatureCommand(
       await sendTelegramMessage(chatId, "Ask anything, e.g.\n/ask can I afford a ₹30k phone this month?");
       return true;
     }
-    await sendTelegramMessage(chatId, await askAi(user, rest));
+    const answer = await withTyping(chatId, () => askAi(user, rest));
+    await sendTelegramMessage(chatId, answer);
     return true;
   }
 

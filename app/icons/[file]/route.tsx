@@ -1,14 +1,13 @@
 import { ImageResponse } from "next/og";
 
 /**
- * PNG app icons for the web app manifest and iOS home screen, rendered at
+ * PNG app icons for the web app manifest, rendered at
  * build time from the brand mark (emerald tile with ₹).
  */
 const ICONS: Record<string, { size: number; maskable?: boolean }> = {
   "icon-192.png": { size: 192 },
   "icon-512.png": { size: 512 },
   "maskable-512.png": { size: 512, maskable: true },
-  "apple-touch-icon.png": { size: 180, maskable: true },
 };
 
 export const dynamic = "force-static";

@@ -25,9 +25,6 @@ export const metadata = {
     title: "Perbudge",
     statusBarStyle: "default" as const,
   },
-  icons: {
-    apple: "/icons/apple-touch-icon.png",
-  },
 }
 
 export const viewport = {

@@ -138,15 +138,32 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
   const [paying, setPaying] = useState(false);
   const due = daysUntil(new Date(loan.nextDueISO));
   const isClosed = loan.status === "closed";
+  const left = loan.remainingEmis;
+  // Month of the final EMI, counting from the next due date.
+  const lastEmi = (() => {
+    const d = new Date(loan.nextDueISO);
+    return new Date(d.getFullYear(), d.getMonth() + Math.max(0, left - 1), 1).toLocaleDateString(
+      "en-IN",
+      { month: "short", year: "numeric" }
+    );
+  })();
 
   return (
     <div className="group rounded-2xl border border-border/60 bg-background p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold truncate">{loan.name}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold truncate">{loan.name}</p>
+            {!isClosed && (
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                {left} {left === 1 ? "EMI" : "EMIs"} left
+              </span>
+            )}
+          </div>
           <p className="text-xs text-muted-foreground">
             {loan.lender ? `${loan.lender} · ` : ""}
-            {loan.emisPaid}/{loan.tenureMonths} EMIs paid
+            {loan.emisPaid}/{loan.tenureMonths} paid
+            {!isClosed && left > 0 && ` · last EMI ${lastEmi}`}
           </p>
         </div>
         <div className="text-right shrink-0">

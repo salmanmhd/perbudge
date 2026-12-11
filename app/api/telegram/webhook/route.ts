@@ -27,6 +27,7 @@ import {
   InlineKeyboardMarkup,
   editTelegramReplyMarkup,
   setTelegramCommands,
+  withTyping,
 } from "@/lib/telegram";
 
 export const dynamic = "force-dynamic";
@@ -632,13 +633,15 @@ export async function POST(req: NextRequest) {
 
       // Generate AI audit insight with robust model fallback (gemini-3.8-flash -> gemini-3.6-flash)
       try {
-        const aiInsight = await auditFinancialsWithAi({
-          monthName,
-          totalSpend,
-          count: monthExpenses.length,
-          topCategory,
-          categoryBreakdown: sortedCategories,
-        });
+        const aiInsight = await withTyping(chatId, () =>
+          auditFinancialsWithAi({
+            monthName,
+            totalSpend,
+            count: monthExpenses.length,
+            topCategory,
+            categoryBreakdown: sortedCategories,
+          })
+        );
 
         if (aiInsight) {
           reply += `\n🤖 *AI Co-pilot Insight:*\n_${escapeMd(aiInsight)}_`;
