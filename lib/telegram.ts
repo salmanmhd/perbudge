@@ -134,6 +134,12 @@ export const BOT_COMMANDS = [
   { command: "month", description: "This month's total" },
   { command: "analysis", description: "Monthly breakdown + AI insight" },
   { command: "insights", description: "Spending insights (/insights off to mute daily)" },
+  { command: "budget", description: "Safe-to-spend & category limits" },
+  { command: "emi", description: "Loans & EMIs, mark one paid" },
+  { command: "owed", description: "Who owes whom, settle up" },
+  { command: "lent", description: "They owe you: /lent 500 Rahul" },
+  { command: "borrowed", description: "You owe them: /borrowed 500 Rahul" },
+  { command: "ask", description: "Ask AI about your money" },
   { command: "categories", description: "Manage your categories" },
   { command: "help", description: "How to log expenses" },
 ];

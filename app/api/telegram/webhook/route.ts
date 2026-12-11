@@ -18,6 +18,7 @@ import {
   handleCategoryCommand,
   handlePendingCategoryReply,
 } from "@/lib/telegram-categories";
+import { handleFeatureCallback, handleFeatureCommand, FEATURE_HELP } from "@/lib/telegram-features";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
   sendTelegramMessage,
@@ -262,6 +263,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      if (await handleFeatureCallback(user, chatId, messageId, callbackQueryId, data)) {
+        return NextResponse.json({ ok: true });
+      }
+
       const [action, expenseId, value] = data.split(":");
 
       if (!expenseId || !mongoose.Types.ObjectId.isValid(expenseId)) {
@@ -464,6 +469,10 @@ export async function POST(req: NextRequest) {
     // -------------------------------------------------------------------------
     const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, "");
 
+    if (await handleFeatureCommand(user, chatId, command, text)) {
+      return NextResponse.json({ ok: true });
+    }
+
     if (await handleCategoryCommand(user, chatId, command, text)) {
       return NextResponse.json({ ok: true });
     }
@@ -490,6 +499,7 @@ export async function POST(req: NextRequest) {
         `• /month — Quick total spend for this month\n` +
         `• /insights — Spending insights (/insights off mutes the daily one)\n` +
         `• /categories — Add, rename, retype or delete categories\n` +
+        FEATURE_HELP.replace(/</g, "").replace(/>/g, "") + `\n` +
         `• /help — Show this help message\n\n` +
         `*Shortcuts:*\n` +
         `• \`#<category>\` — Category tag (#food, #bills, #travel, etc.)\n` +

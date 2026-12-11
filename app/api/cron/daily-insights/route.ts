@@ -3,6 +3,7 @@ import connectToDatabase from "@/lib/db";
 import User from "@/lib/models/user";
 import { sendTelegramMessage } from "@/lib/telegram";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
+import { emiReminderText } from "@/lib/telegram-features";
 import { errorMessage } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
@@ -33,18 +34,21 @@ export async function GET(req: NextRequest) {
 
   for (const u of users) {
     try {
-      const insights = await computeSpendingInsights(u._id);
+      const [insights, emiReminder] = await Promise.all([
+        computeSpendingInsights(u._id),
+        emiReminderText(u._id),
+      ]);
       // Only ping when there's a real signal: skip empty or "steady" days.
       const worth = insights.filter((i) => i.id !== "steady");
-      if (worth.length === 0) {
+      if (worth.length === 0 && !emiReminder) {
         skipped++;
         continue;
       }
+      const parts: string[] = [];
+      if (worth.length) parts.push(formatInsightsForTelegram(worth, "Today's insights"));
+      if (emiReminder) parts.push(emiReminder);
       const footer = "\n\nSend /insights off to mute these.";
-      await sendTelegramMessage(
-        u.telegramChatId!,
-        formatInsightsForTelegram(worth, "Today's insights") + footer
-      );
+      await sendTelegramMessage(u.telegramChatId!, parts.join("\n\n") + footer);
       sent++;
     } catch (e) {
       failures.push(`${u._id}: ${errorMessage(e, "failed")}`);

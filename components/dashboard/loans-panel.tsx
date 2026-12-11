@@ -66,9 +66,6 @@ export function LoansPanel({
         </div>
       )}
 
-      {/* Payoff trajectory — how the debt melts month by month */}
-      {active.length > 0 && <LoanTrajectoryChart trajectory={trajectory} />}
-
       {loans.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
           <Landmark className="h-9 w-9 mx-auto text-muted-foreground/40" />
@@ -95,6 +92,9 @@ export function LoansPanel({
           )}
         </div>
       )}
+
+      {/* Payoff trajectory — how the debt melts month by month */}
+      {active.length > 0 && <LoanTrajectoryChart trajectory={trajectory} />}
     </div>
   );
 }
