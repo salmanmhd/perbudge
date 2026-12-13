@@ -40,7 +40,7 @@ import {
 import { monthlyPayments, recurringKey } from "@/lib/data/recurring";
 import { buildTemplate, excelDate, readXlsx } from "@/lib/data/xlsx";
 import { UNCATEGORIZED } from "@/lib/categories";
-import { displayTitle } from "@/lib/display-title";
+import { displayTitle, titleKey } from "@/lib/display-title";
 import { formatINR } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 
@@ -189,6 +189,8 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
+  /** Offered after a title is edited: the other rows that had the old title. */
+  const [rename, setRename] = useState<{ row: number; from: string; to: string; others: number[] } | null>(null);
   const [who, setWho] = useState("");
   const [progress, setProgress] = useState<Progress>({ label: "", done: 0, total: 0, started: 0, now: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -209,6 +211,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
     setDraft(saved.draft);
     setItems(saved.items);
     setMatches(matched);
+    setRename(null);
     setMonth(preferred && months.includes(preferred) ? preferred : (months.find((m) => !saved.draft.done.includes(m)) ?? months[0]));
     setStage("review");
   };
@@ -500,6 +503,15 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
     );
   };
 
+  const titleOf = (i: number) => displayTitle(fileRows[i].description, fileRows[i].counterparty);
+
+  const editTitle = (i: number, to: string) => {
+    const from = titleOf(i);
+    const others = toImport.filter((j) => j !== i && titleKey(titleOf(j)) === titleKey(from) && titleOf(j) !== to);
+    change([i], () => ({ edit: { description: to } }));
+    setRename(others.length ? { row: i, from, to, others } : null);
+  };
+
   const row = (i: number) => {
     const match = matches[i];
     const item = items[i];
@@ -540,7 +552,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
               onBlur={(e) => {
                 const description = e.target.value.trim();
                 if (!description) e.target.value = title;
-                else if (description !== title) change([i], () => ({ edit: { description } }));
+                else if (description !== title) editTitle(i, description);
               }}
             />
             {named && <p className="truncate text-[11px] text-muted-foreground">{r.description}</p>}
@@ -598,6 +610,27 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
             <ChevronDown className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} />
           </button>
         </div>
+
+        {rename?.row === i && (
+          <div role="status" className="mt-1.5 ml-6 flex flex-wrap items-center gap-2 rounded-2xl bg-primary/10 px-3 py-2 text-xs">
+            <span className="min-w-0 break-words">
+              {count(rename.others.length)} more {rename.others.length === 1 ? "row was" : "rows were"} called “{rename.from}”.
+            </span>
+            <Button
+              size="sm"
+              className="h-7"
+              onClick={() => {
+                change(rename.others, () => ({ edit: { description: rename.to } }));
+                setRename(null);
+              }}
+            >
+              Rename all
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7" onClick={() => setRename(null)}>
+              Only this one
+            </Button>
+          </div>
+        )}
 
         {expanded && (
           <div className="grid gap-2 py-2 pl-6 sm:grid-cols-3">
@@ -764,6 +797,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
                   setSearch("");
                   setPage(0);
                   setOpen(null);
+                  setRename(null);
                   setNotice(null);
                 }}
                 className={cn(

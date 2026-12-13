@@ -12,3 +12,13 @@ export function displayTitle(description: string | undefined, counterparty: stri
   const name = counterparty?.trim() ?? "";
   return name && (!text || isBankText(text)) ? name : text;
 }
+
+/**
+ * Two rows are "the same title" when this matches. A UPI ID counts as one
+ * person whichever app's ending it has, and is picked out of bank text.
+ */
+export function titleKey(title: string): string {
+  const text = title.trim().toLowerCase().replace(/\s+/g, " ");
+  const upi = text.match(/[\w.-]+@[a-z]+/)?.[0];
+  return (upi && (upi === text || isBankText(text)) ? upi : text).replace(/@[a-z]+$/, "");
+}
