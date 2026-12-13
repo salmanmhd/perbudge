@@ -10,7 +10,8 @@ import { usePendingNav } from "@/components/dashboard/pending-nav";
 import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
 import { TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
 import { useCategories } from "@/components/categories/categories-provider";
-import { findCategory } from "@/lib/categories";
+import { findCategory, UNCATEGORIZED } from "@/lib/categories";
+import { displayTitle } from "@/lib/display-title";
 import { formatINR } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 
@@ -134,6 +135,10 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
               {group.items.map((tx) => {
                 const color = findCategory(categories, tx.category)?.color || "var(--muted-foreground)";
                 const open = openId === tx._id;
+                // With the name as the title, the other column keeps the bank text.
+                const title = displayTitle(tx.note, tx.counterparty);
+                const named = title !== (tx.note ?? "");
+                const other = named ? tx.note : tx.counterparty;
                 const actions = (
                   <>
                     <EditTransactionDialog tx={tx} compact />
@@ -164,14 +169,23 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium" title={tx.note || tx.category}>
-                            {tx.note || tx.category}
+                            {title || tx.category}
                           </p>
                           <p className="truncate text-xs text-muted-foreground capitalize">
-                            {[tx.category, !byDay && shortDate(tx.date), tx.type === "transfer" && "transfer"]
+                            {tx.category === UNCATEGORIZED && (
+                              <span className="mr-1.5 rounded-full border border-dashed border-muted-foreground/60 px-1.5 normal-case">
+                                {UNCATEGORIZED}
+                              </span>
+                            )}
+                            {[
+                              tx.category !== UNCATEGORIZED && tx.category,
+                              !byDay && shortDate(tx.date),
+                              tx.type === "transfer" && "transfer",
+                            ]
                               .filter(Boolean)
                               .join(" · ")}
                             {/* Phones have no third column */}
-                            {tx.counterparty && <span className="md:hidden"> · {tx.counterparty}</span>}
+                            {!named && tx.counterparty && <span className="md:hidden"> · {tx.counterparty}</span>}
                           </p>
                         </div>
                       </div>
@@ -192,7 +206,7 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                             <CreditCard className="h-3 w-3" /> Card
                           </span>
                         )}
-                        <span className="truncate">{tx.counterparty}</span>
+                        <span className="truncate" title={other}>{other}</span>
                       </p>
 
                       <div

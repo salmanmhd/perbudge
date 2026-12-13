@@ -24,6 +24,9 @@ export const CATEGORIES: Category[] = [
   { id: "others", label: "Others", icon: "Receipt", color: "oklch(0.60 0.08 260)", kind: "both" },
 ];
 
+/** What a bulk upload uses when the file gives no category. Not "Others". */
+export const UNCATEGORIZED = "Uncategorized";
+
 /** The catch-all category; cannot be deleted. */
 export const FALLBACK_CATEGORY_ID = "others";
 

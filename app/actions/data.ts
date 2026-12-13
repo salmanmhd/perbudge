@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import * as bulk from "@/lib/data/bulk-import";
+import * as drafts from "@/lib/data/import-draft";
 import { restoreBackup } from "@/lib/data/backup";
-import { parseDate } from "@/lib/data/import-rows";
+import { parseDate, type ImportRow } from "@/lib/data/import-rows";
 
 /** Matches the server action body limit in next.config.ts, with headroom. */
 const MAX_CHARS = 4_000_000;
@@ -48,8 +49,42 @@ export async function getImportContext(
   });
 }
 
-export async function startImport(fileName: string) {
-  return withUser((userId) => bulk.startBatch(userId, String(fileName)));
+export async function startImport(fileName: string, source?: { draftId: string; month: string }) {
+  return withUser((userId) => bulk.startBatch(userId, String(fileName), source));
+}
+
+export async function saveDraft(fileName: string, errors: { line: number; error: string }[]) {
+  return withUser((userId) => drafts.createDraft(userId, String(fileName), errors));
+}
+
+export async function addToDraft(draftId: string, rows: ImportRow[]) {
+  return withUser((userId) => {
+    checkSize(rows);
+    return drafts.addDraftRows(userId, String(draftId), rows);
+  });
+}
+
+export async function completeDraft(draftId: string) {
+  return withUser((userId) => drafts.markReady(userId, String(draftId)));
+}
+
+export async function getDraft(after?: number) {
+  return withUser((userId) => drafts.loadDraft(userId, Number(after) || 0));
+}
+
+export async function saveDraftChanges(draftId: string, changes: drafts.RowChange[]) {
+  return withUser((userId) => {
+    checkSize(changes);
+    return drafts.saveChanges(userId, String(draftId), changes);
+  });
+}
+
+export async function markDraftMonth(draftId: string, month: string) {
+  return withUser((userId) => drafts.markMonthDone(userId, String(draftId), String(month)));
+}
+
+export async function discardDraft() {
+  return withUser((userId) => drafts.discard(userId));
 }
 
 export async function importRows(batchId: string, items: bulk.RowItem[]) {

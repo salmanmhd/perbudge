@@ -6,9 +6,9 @@
 import mongoose from "mongoose";
 import Transaction from "@/lib/models/transaction";
 import Ledger from "@/lib/models/ledger";
-import { ImportBatch, ImportKey, type IImportKey } from "@/lib/models/import";
+import { ImportBatch, ImportDraft, ImportKey, type IImportKey } from "@/lib/models/import";
 import { createCategoryForUserId, getCategoriesForUserId } from "@/lib/categories-store";
-import { CATEGORY_COLORS, findCategory } from "@/lib/categories";
+import { CATEGORY_COLORS, findCategory, UNCATEGORIZED } from "@/lib/categories";
 import { istDateKey } from "@/lib/time";
 import {
   fingerprint,
@@ -89,10 +89,20 @@ export async function importContext(
   return page;
 }
 
-export async function startBatch(userId: mongoose.Types.ObjectId, fileName: string): Promise<string> {
+export async function startBatch(
+  userId: mongoose.Types.ObjectId,
+  fileName: string,
+  source?: { draftId: string; month: string }
+): Promise<string> {
   // The unique indexes must exist before relying on them.
   await Promise.all([Transaction.init(), ImportKey.init()]);
-  const batch = await ImportBatch.create({ userId, fileName: fileName.slice(0, 120) || "upload" });
+  const batch = await ImportBatch.create({
+    userId,
+    fileName: fileName.slice(0, 120) || "upload",
+    ...(source && mongoose.Types.ObjectId.isValid(source.draftId) && /^\d{4}-\d{2}$/.test(source.month)
+      ? { draftId: source.draftId, month: source.month }
+      : {}),
+  });
   return String(batch._id);
 }
 
@@ -103,34 +113,45 @@ async function ownBatch(userId: mongoose.Types.ObjectId, batchId: string) {
   return batch._id;
 }
 
-/** A row as sent back by the browser. Checked again: never trust the client. */
+/** A row as sent back by the browser. */
 export interface RowItem {
   row: ImportRow;
   key: string;
+  /** The file's own values, when the user edited the row. The key comes from these. */
+  original?: ImportRow;
+}
+
+/** Checked again on the server: never trust the client. */
+export function checkRow(row: ImportRow, today = istDateKey()): ImportRow {
+  const parsed = parseImportRow(
+    {
+      line: Number(row.line),
+      values: {
+        date: String(row.date),
+        type: String(row.type),
+        amount: String(row.amount),
+        category: String(row.category),
+        description: String(row.description),
+        payment_mode: String(row.paymentMode),
+        counterparty: String(row.counterparty ?? ""),
+        tags: (row.tags ?? []).join(";"),
+        recurring: row.isRecurring ? "yes" : "no",
+      },
+    },
+    today
+  );
+  if ("error" in parsed) throw new ImportError(`Line ${parsed.line}: ${parsed.error}`);
+  return parsed;
 }
 
 function checkItems(items: RowItem[]): RowItem[] {
   const today = istDateKey();
-  return items.map(({ row, key }) => {
-    const parsed = parseImportRow(
-      {
-        line: row.line,
-        values: {
-          date: String(row.date),
-          type: String(row.type),
-          amount: String(row.amount),
-          category: String(row.category),
-          description: String(row.description),
-          payment_mode: String(row.paymentMode),
-          counterparty: String(row.counterparty ?? ""),
-          tags: (row.tags ?? []).join(";"),
-          recurring: row.isRecurring ? "yes" : "no",
-        },
-      },
-      today
-    );
-    if ("error" in parsed) throw new ImportError(`Line ${parsed.line}: ${parsed.error}`);
-    if (!String(key).startsWith(`${fingerprint(parsed)}#`)) throw new ImportError(`Line ${parsed.line} changed. Upload the file again.`);
+  return items.map(({ row, key, original }) => {
+    const parsed = checkRow(row, today);
+    const source = original ? checkRow(original, today) : parsed;
+    if (!String(key).startsWith(`${fingerprint(source)}#`)) {
+      throw new ImportError(`Line ${parsed.line} changed. Upload the file again.`);
+    }
     return { row: parsed, key: String(key) };
   });
 }
@@ -157,11 +178,12 @@ export async function addRows(userId: mongoose.Types.ObjectId, batchId: string, 
   let categories = await getCategoriesForUserId(userId);
   for (const { row } of rows) {
     if (findCategory(categories, row.category)) continue;
+    const unset = row.category.toLowerCase() === UNCATEGORIZED.toLowerCase();
     const created = await createCategoryForUserId(userId, {
-      label: row.category,
-      icon: "Receipt",
-      color: CATEGORY_COLORS[categories.length % CATEGORY_COLORS.length],
-      kind: row.type === "income" ? "income" : "expense",
+      label: unset ? UNCATEGORIZED : row.category,
+      icon: unset ? "CircleDashed" : "Receipt",
+      color: unset ? "oklch(0.65 0.01 250)" : CATEGORY_COLORS[categories.length % CATEGORY_COLORS.length],
+      kind: unset ? "both" : row.type === "income" ? "income" : "expense",
     });
     if (created.success) categories = await getCategoriesForUserId(userId);
   }
@@ -281,7 +303,7 @@ export interface BatchSummary {
 }
 
 export async function listBatches(userId: mongoose.Types.ObjectId): Promise<BatchSummary[]> {
-  const batches = await ImportBatch.find({ userId }).sort({ createdAt: -1 }).limit(10).lean();
+  const batches = await ImportBatch.find({ userId }).sort({ createdAt: -1 }).limit(30).lean();
   const ids = batches.map((b) => b._id);
   const [spans, owed] = await Promise.all([
     Transaction.aggregate<{ _id: mongoose.Types.ObjectId; n: number; from: Date; to: Date }>([
@@ -326,6 +348,9 @@ export async function undoBatch(userId: mongoose.Types.ObjectId, batchId: string
     );
   }
   await ImportKey.deleteMany({ userId, batchId: id });
+  if (batch?.draftId && batch.month) {
+    await ImportDraft.updateOne({ _id: batch.draftId, userId }, { $pull: { done: batch.month } });
+  }
   await ImportBatch.deleteOne({ _id: id });
   return { removed: deletedCount };
 }

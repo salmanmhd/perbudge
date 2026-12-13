@@ -13,6 +13,7 @@
  * 3. Imported records also carry that key under a unique database index, so a
  *    double click or two uploads at once can't write one twice.
  */
+import { UNCATEGORIZED } from "@/lib/categories";
 import type { CsvRow } from "./csv";
 
 /** How many days apart two dates can be and still be the same payment. */
@@ -80,7 +81,7 @@ export function parseImportRow(row: CsvRow, today: string): ImportRow | { line: 
     return fail("Type must be expense, income or transfer");
   }
 
-  const category = v.category || "Others";
+  const category = v.category || UNCATEGORIZED;
   if (category.length > 30) return fail("Category must be 30 characters or fewer");
 
   return {
@@ -100,6 +101,15 @@ export function parseImportRow(row: CsvRow, today: string): ImportRow | { line: 
 export function fingerprint(t: { date: string; type: string; amount: number; description: string }): string {
   const description = t.description.toLowerCase().replace(/\s+/g, " ").trim();
   return `${t.date}|${t.type}|${Math.round(t.amount * 100)}|${description}`;
+}
+
+/** What the user changed in a row while reviewing. */
+export interface RowEdit {
+  description?: string;
+  category?: string;
+  date?: string;
+  amount?: number;
+  isRecurring?: boolean;
 }
 
 export interface ExistingTx {

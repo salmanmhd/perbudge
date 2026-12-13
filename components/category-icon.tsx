@@ -6,7 +6,7 @@ import {
   Banknote, Receipt, Coffee, Plane, Fuel, Shirt, Gift, PawPrint, Baby, Dumbbell, Music,
   Film, Smartphone, Wifi, Zap, Droplets, Wrench, Briefcase, PiggyBank, TrendingUp, Landmark,
   CreditCard, BookOpen, Pill, Stethoscope, Bus, Train, Bike, Pizza, ShoppingCart, Heart,
-  Sparkles, Scissors, Hammer, Laptop, Tv, Gamepad, Wallet, HandCoins, Users, Church,
+  Sparkles, Scissors, Hammer, Laptop, Tv, Gamepad, Wallet, HandCoins, Users, Church, CircleDashed,
   type LucideIcon,
 } from "lucide-react";
 import { findCategory, CATEGORIES } from "@/lib/categories";
@@ -19,7 +19,7 @@ export const ICON_REGISTRY: Record<string, LucideIcon> = {
   Hammer, ReceiptText, Zap, Droplets, Wifi, Smartphone, Gamepad2, Gamepad, Film, Music, Tv,
   ShoppingBag, Shirt, Gift, Scissors, Sparkles, HeartPulse, Pill, Stethoscope, Dumbbell,
   GraduationCap, BookOpen, Laptop, Baby, PawPrint, Users, Heart, Church, Banknote, Briefcase,
-  PiggyBank, TrendingUp, Landmark, CreditCard, Wallet, HandCoins, Receipt,
+  PiggyBank, TrendingUp, Landmark, CreditCard, Wallet, HandCoins, Receipt, CircleDashed,
 };
 
 // Legacy alias

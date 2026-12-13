@@ -2,6 +2,7 @@
  * Period summary maths. Deliberately NOT a "use server" module: it takes a
  * userId, so it must only be called by trusted server code.
  */
+import { displayTitle } from "@/lib/display-title";
 import type mongoose from "mongoose";
 import Transaction from "@/lib/models/transaction";
 import Ledger from "@/lib/models/ledger";
@@ -133,7 +134,7 @@ export async function computePeriodSummary(
     .map((t) => ({
       id: String(t._id),
       amount: t.amount,
-      note: t.note || t.category,
+      note: displayTitle(t.note, t.counterparty) || t.category,
       category: t.category,
       dateISO: new Date(t.date).toISOString(),
     }));

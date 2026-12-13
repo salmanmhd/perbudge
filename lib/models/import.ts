@@ -1,9 +1,13 @@
 import mongoose, { Schema, models } from "mongoose";
+import type { ImportRow, RowEdit } from "@/lib/data/import-rows";
 
 /** One bulk upload, kept so it can be undone. */
 export interface IImportBatch {
   userId: mongoose.Types.ObjectId;
   fileName: string;
+  /** The saved draft and month (YYYY-MM) this came from. */
+  draftId?: mongoose.Types.ObjectId;
+  month?: string;
   /** Entries whose date was changed to the file's date. */
   redated: { txId: mongoose.Types.ObjectId; oldDate: Date; setKey: boolean }[];
   createdAt: Date;
@@ -21,6 +25,8 @@ const BatchSchema = new Schema<IImportBatch>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     fileName: { type: String, required: true },
+    draftId: { type: Schema.Types.ObjectId },
+    month: { type: String },
     redated: {
       type: [{ _id: false, txId: Schema.Types.ObjectId, oldDate: Date, setKey: Boolean }],
       default: [],
@@ -44,3 +50,55 @@ export const ImportBatch =
 
 export const ImportKey =
   (models.ImportKey as mongoose.Model<IImportKey> | undefined) ?? mongoose.model<IImportKey>("ImportKey", KeySchema);
+
+/** An uploaded file kept until its months have been imported. One per user. */
+export interface IImportDraft {
+  userId: mongoose.Types.ObjectId;
+  fileName: string;
+  errors_: { line: number; error: string }[];
+  /** Months already imported, YYYY-MM. */
+  done: string[];
+  /** False while rows are still arriving. */
+  ready: boolean;
+}
+
+/** One row of a draft: the file's values plus what the user changed. */
+export interface IImportDraftRow {
+  userId: mongoose.Types.ObjectId;
+  draftId: mongoose.Types.ObjectId;
+  line: number;
+  row: ImportRow;
+  edit?: RowEdit;
+  action?: string;
+  who?: string;
+}
+
+const DraftSchema = new Schema<IImportDraft>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    fileName: { type: String, required: true },
+    errors_: { type: [{ _id: false, line: Number, error: String }], default: [] },
+    done: { type: [String], default: [] },
+    ready: { type: Boolean, default: false },
+  },
+  { timestamps: true }
+);
+
+const DraftRowSchema = new Schema<IImportDraftRow>({
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  draftId: { type: Schema.Types.ObjectId, required: true },
+  line: { type: Number, required: true },
+  row: { type: Schema.Types.Mixed, required: true },
+  edit: { type: Schema.Types.Mixed },
+  action: { type: String },
+  who: { type: String },
+});
+DraftRowSchema.index({ draftId: 1, line: 1 }, { unique: true });
+
+export const ImportDraft =
+  (models.ImportDraft as mongoose.Model<IImportDraft> | undefined) ??
+  mongoose.model<IImportDraft>("ImportDraft", DraftSchema);
+
+export const ImportDraftRow =
+  (models.ImportDraftRow as mongoose.Model<IImportDraftRow> | undefined) ??
+  mongoose.model<IImportDraftRow>("ImportDraftRow", DraftRowSchema);
