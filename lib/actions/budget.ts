@@ -13,6 +13,7 @@ import Loan from "@/lib/models/loan";
 import { ledgerOutstanding, loanRemainingEmis } from "@/lib/finance";
 import { bucketForCategory, round2, type BudgetBucket } from "@/lib/finance";
 import type { ICategoryBudget, BudgetMethod, IUser, IPlannedExpense } from "@/lib/models/user";
+import { istMonthStart, istParts } from "@/lib/time";
 
 /** An open owed/lent entry that has a due date. */
 export interface ForecastDue {
@@ -101,8 +102,7 @@ async function forecastInputs(userObjectId: mongoose.Types.ObjectId) {
 }
 
 async function monthCategorySpend(userObjectId: mongoose.Types.ObjectId): Promise<Record<string, number>> {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfMonth = istMonthStart();
   const agg = await Transaction.aggregate([
     {
       $match: {
@@ -125,9 +125,7 @@ async function monthCategorySpend(userObjectId: mongoose.Types.ObjectId): Promis
 export async function getBudgetPlan(): Promise<BudgetPlan> {
   const userObjectId = await ensureUserInDb();
   const { userId } = await auth();
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysElapsed = now.getDate();
+  const { day: daysElapsed, daysInMonth } = istParts();
   const empty: BudgetPlan = {
     monthlyIncome: 0,
     budgetMethod: "50-30-20",

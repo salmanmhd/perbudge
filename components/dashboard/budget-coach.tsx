@@ -39,7 +39,7 @@ export function BudgetCoach() {
   const run = useCallback(() => {
     setLoading(true);
     setError(null);
-    return getBudgetCoaching().then(apply);
+    return getBudgetCoaching(true).then(apply);
   }, [apply]);
 
   useEffect(() => {

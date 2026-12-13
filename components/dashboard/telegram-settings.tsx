@@ -102,7 +102,7 @@ export function TelegramSettings({ initialLinked }: TelegramSettingsProps) {
         if (data.isLinked) {
           setMessage({
             ok: true,
-            text: "✅ Connected successfully to Telegram!",
+            text: "Connected successfully to Telegram!",
           });
         } else {
           setMessage({

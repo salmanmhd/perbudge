@@ -6,7 +6,8 @@ import type mongoose from "mongoose";
 import MonthlySummary from "@/lib/models/monthly-summary";
 import Loan from "@/lib/models/loan";
 import { computePeriodSummary } from "@/lib/period-summary";
-import { generateWithModelFallback } from "@/lib/ai-audit";
+import { generateText } from "@/lib/ai/client";
+import { dataBlock, RECAP_SYSTEM } from "@/lib/ai/prompts";
 import { formatINR, loanRemainingEmis } from "@/lib/finance";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -71,23 +72,15 @@ export async function ensureMonthlySummary(
       : []),
   ];
 
-  const res = await generateWithModelFallback(lines.join("\n"), {
-    systemInstruction:
-      "You are Perbudge's personal finance co-pilot writing a month-end recap for an Indian user. " +
-      "Write 4-6 short lines, each starting with '• ': how the month went overall (with numbers), " +
-      "the biggest change vs the previous month, what went well, what to watch, and one concrete " +
-      "action for next month. Use ₹. Plain text only, no Markdown or headings. Warm but direct. " +
-      "Don't recommend specific investment products.",
-    temperature: 0.5,
-  });
-  if (!res.success || !res.text) return null;
+  const res = await generateText(dataBlock(lines.join("\n")), { system: RECAP_SYSTEM });
+  if (!res.success) return null;
 
   try {
-    await MonthlySummary.create({ userId, month, text: res.text, aiModel: res.modelUsed ?? undefined });
+    await MonthlySummary.create({ userId, month, text: res.data, aiModel: res.modelUsed });
   } catch {
     // Another request generated it at the same time: keep that one.
     const again = await getStoredMonthlySummary(userId, month);
     if (again) return { text: again.text, created: false };
   }
-  return { text: res.text, created: true };
+  return { text: res.data, created: true };
 }

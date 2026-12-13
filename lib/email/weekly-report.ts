@@ -1,11 +1,12 @@
 import type { FinancialSnapshot } from "@/lib/actions/finance-snapshot";
 import { formatINR } from "@/lib/finance";
 import { getCategoryColor } from "@/lib/categories";
+import { AI_NAME } from "@/lib/ai/persona";
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Very small, safe markdown → HTML for the AI digest text. */
 function digestToHtml(md: string): string {
-  const esc = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const lines = md.split("\n").map((l) => l.trim()).filter(Boolean);
   const out: string[] = [];
   let inList = false;
@@ -41,7 +42,8 @@ function statCell(label: string, value: string, color = "#18181b"): string {
 
 export function renderWeeklyReportEmail(
   snapshot: FinancialSnapshot,
-  digest: string,
+  /** Null when the AI was unavailable: the section is left out. */
+  digest: string | null,
   appUrl: string
 ): { subject: string; html: string } {
   const s = snapshot;
@@ -58,7 +60,7 @@ export function renderWeeklyReportEmail(
       (c) => `
       <tr>
         <td style="padding:8px 0;color:#3f3f46;font-size:14px;text-transform:capitalize;">
-          <span style="display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:8px;vertical-align:middle;background:${getCategoryColor(c.category)};"></span>${c.category}
+          <span style="display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:8px;vertical-align:middle;background:${getCategoryColor(c.category)};"></span>${esc(c.category)}
         </td>
         <td style="padding:8px 0;color:#18181b;font-size:14px;font-weight:600;text-align:right;font-family:'JetBrains Mono',monospace;">
           ${formatINR(c.amount)}
@@ -86,7 +88,7 @@ export function renderWeeklyReportEmail(
           <tr>
             <td style="background:#0f766e;padding:28px 28px 24px;">
               <div style="display:inline-block;width:32px;height:32px;background:rgba(255,255,255,0.18);border-radius:8px;text-align:center;line-height:32px;color:#fff;font-weight:700;font-size:16px;">₹</div>
-              <div style="color:rgba(255,255,255,0.85);font-size:13px;margin-top:14px;">Hi ${s.displayName}, here's your week in money</div>
+              <div style="color:rgba(255,255,255,0.85);font-size:13px;margin-top:14px;">Hi ${esc(s.displayName)}, here's your week in money</div>
               <div style="color:#ffffff;font-size:22px;font-weight:700;margin-top:2px;">Weekly Report</div>
             </td>
           </tr>
@@ -112,15 +114,19 @@ export function renderWeeklyReportEmail(
             </td>
           </tr>
 
-          <!-- AI Digest -->
+          ${
+            digest
+              ? `<!-- AI digest -->
           <tr>
             <td style="padding:16px 28px;">
               <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:14px;padding:18px 20px;">
-                <div style="font-size:13px;font-weight:700;color:#0f766e;margin-bottom:6px;">Your AI digest</div>
+                <div style="font-size:13px;font-weight:700;color:#0f766e;margin-bottom:6px;">${AI_NAME}'s weekly note</div>
                 ${digestToHtml(digest)}
               </div>
             </td>
-          </tr>
+          </tr>`
+              : ""
+          }
 
           ${
             topCategories

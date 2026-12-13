@@ -2,6 +2,7 @@ import { SettingsPanel } from "@/components/dashboard/settings-panel";
 import { ReportSettings } from "@/components/dashboard/report-settings";
 import { CategoryManager } from "@/components/categories/category-manager";
 import { TelegramSettings } from "@/components/dashboard/telegram-settings";
+import { DataSettings } from "@/components/dashboard/data-settings";
 import { getWeeklyReportEnabled } from "@/app/actions/report";
 import { getTelegramStatus } from "@/app/actions/telegram";
 
@@ -17,6 +18,7 @@ export default async function SettingsPage() {
       <CategoryManager />
       <TelegramSettings initialLinked={telegramLinked} />
       <ReportSettings initialEnabled={weeklyEnabled} />
+      <DataSettings />
       <SettingsPanel />
     </div>
   );

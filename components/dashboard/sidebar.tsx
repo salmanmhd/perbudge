@@ -25,6 +25,7 @@ import { useIsClient } from "@/hooks/use-media-query"
 import { QuickAddDrawer } from "@/components/dashboard/quick-add-drawer"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { InstallAppButton } from "@/components/pwa/install-app-button"
+import { AI_NAME } from "@/lib/ai/persona";
 
 type NavItem = {
   href: string
@@ -46,7 +47,7 @@ const MONEY: NavItem[] = [
 
 const AI: NavItem[] = [
   { href: "/dashboard/insights", label: "Insights", icon: Sparkles },
-  { href: "/dashboard/ask-ai", label: "Ask AI", icon: MessageSquare },
+  { href: "/dashboard/ask-ai", label: `Ask ${AI_NAME}`, icon: MessageSquare },
 ]
 
 

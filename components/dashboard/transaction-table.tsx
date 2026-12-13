@@ -16,6 +16,8 @@ import { deleteTransaction } from "@/lib/actions/transaction-list";
 import { usePathname, useRouter } from "next/navigation";
 import { usePendingNav } from "@/components/dashboard/pending-nav";
 import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
+import { SortHeader } from "@/components/ui/sort-header";
+import { TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
 
 interface Transaction {
   _id: string;
@@ -34,6 +36,7 @@ interface TransactionTableProps {
   total: number;
   totalPages: number;
   currentPage: number;
+  sort: TransactionSort;
 }
 
 export function TransactionTable({
@@ -41,6 +44,7 @@ export function TransactionTable({
   total,
   totalPages,
   currentPage,
+  sort,
 }: TransactionTableProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -77,6 +81,21 @@ export function TransactionTable({
     nav.push(`${pathname}?${params.toString()}`);
   };
 
+  const applySort = (key: string, dir: "asc" | "desc") => {
+    const params = new URLSearchParams(window.location.search);
+    params.set("sort", key);
+    params.set("dir", dir);
+    params.delete("page");
+    nav.push(`${pathname}?${params.toString()}`);
+  };
+
+  // Same column flips direction; a new one starts the way people expect.
+  const toggleSort = (key: string) =>
+    applySort(
+      key,
+      sort.key === key ? (sort.dir === "asc" ? "desc" : "asc") : key === "date" || key === "amount" ? "desc" : "asc"
+    );
+
   if (!transactions.length) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -98,6 +117,30 @@ export function TransactionTable({
     <div className="space-y-4">
       {/* ── Mobile Card View (hidden on md and up) ── */}
       <div className="md:hidden space-y-3">
+        <label className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+          Sort by
+          <select
+            value={`${sort.key}:${sort.dir}`}
+            onChange={(e) => {
+              const [key, dir] = e.target.value.split(":");
+              applySort(key, dir as "asc" | "desc");
+            }}
+            className="rounded-md border border-border/60 bg-background px-2 py-1 text-foreground"
+          >
+            {Object.keys(TRANSACTION_SORTS).flatMap((key) =>
+              (["asc", "desc"] as const).map((dir) => (
+                <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                  {key === "counterparty" ? "Paid to / from" : key.charAt(0).toUpperCase() + key.slice(1)}{" "}
+                  {key === "date"
+                    ? dir === "asc" ? "(oldest first)" : "(newest first)"
+                    : key === "amount"
+                      ? dir === "asc" ? "(low to high)" : "(high to low)"
+                      : dir === "asc" ? "(A to Z)" : "(Z to A)"}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
         {transactions.map((tx) => (
           <div key={tx._id} className="p-4 rounded-xl border border-border/40 bg-card flex flex-col gap-3">
             <div className="flex justify-between items-start">
@@ -161,11 +204,12 @@ export function TransactionTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
-              <TableHead className="w-[120px]">Date</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Paid to / from</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
+              <SortHeader column="date" sort={sort} onSort={toggleSort} className="w-[120px]">Date</SortHeader>
+              <SortHeader column="description" sort={sort} onSort={toggleSort}>Description</SortHeader>
+              <SortHeader column="category" sort={sort} onSort={toggleSort}>Category</SortHeader>
+              <SortHeader column="counterparty" sort={sort} onSort={toggleSort}>Paid to / from</SortHeader>
+              <SortHeader column="type" sort={sort} onSort={toggleSort}>Type</SortHeader>
+              <SortHeader column="amount" sort={sort} onSort={toggleSort} align="right">Amount</SortHeader>
               <TableHead className="w-[96px]"></TableHead>
             </TableRow>
           </TableHeader>
@@ -178,12 +222,10 @@ export function TransactionTable({
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <CategoryIcon name={tx.category} colored className="h-4 w-4 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-medium">{tx.note || tx.category}</p>
-                      <p className="text-xs text-muted-foreground capitalize">{tx.category}</p>
-                    </div>
+                    <p className="font-medium">{tx.note || tx.category}</p>
                   </div>
                 </TableCell>
+                <TableCell className="text-muted-foreground capitalize">{tx.category}</TableCell>
                 <TableCell className="text-muted-foreground">
                   {tx.counterparty || "—"}
                 </TableCell>

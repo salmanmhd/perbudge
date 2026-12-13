@@ -5,6 +5,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import connectToDatabase from "@/lib/db";
 import Transaction from "@/lib/models/transaction";
 import User from "@/lib/models/user";
+import { istDateKey, istDayStart, istMonthStart, IST_TIMEZONE } from "@/lib/time";
 
 export async function ensureUserInDb() {
   const { userId } = await auth();
@@ -51,8 +52,7 @@ export async function getSummaryMetrics() {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { income: 0, expense: 0, balance: 0 };
 
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfMonth = istMonthStart();
 
   const transactions = await Transaction.find({
     userId: userObjectId,
@@ -86,8 +86,7 @@ export async function getCategoryBreakdown() {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return [];
 
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfMonth = istMonthStart();
 
   const result = await Transaction.aggregate([
     {
@@ -129,10 +128,8 @@ export async function getTodaySummary() {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { totalSpent: 0, totalEarned: 0, transactionCount: 0 };
 
-  const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfDay = new Date(startOfDay);
-  endOfDay.setDate(endOfDay.getDate() + 1);
+  const startOfDay = istDayStart();
+  const endOfDay = istDayStart(1);
 
   const transactions = await Transaction.find({
     userId: userObjectId,
@@ -158,10 +155,7 @@ export async function getDailySpendingChart() {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return [];
 
-  const now = new Date();
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(now.getDate() - 29);
-  thirtyDaysAgo.setHours(0, 0, 0, 0);
+  const thirtyDaysAgo = istDayStart(-29);
 
   const result = await Transaction.aggregate([
     {
@@ -174,7 +168,7 @@ export async function getDailySpendingChart() {
     {
       $group: {
         _id: {
-          $dateToString: { format: "%Y-%m-%d", date: "$date" },
+          $dateToString: { format: "%Y-%m-%d", date: "$date", timezone: IST_TIMEZONE },
         },
         total: { $sum: "$amount" },
       },
@@ -185,11 +179,10 @@ export async function getDailySpendingChart() {
   // Fill in missing days with 0
   const dailyData: { date: string; amount: number; label: string }[] = [];
   for (let i = 0; i < 30; i++) {
-    const d = new Date(thirtyDaysAgo);
-    d.setDate(d.getDate() + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const d = istDayStart(i - 29);
+    const dateStr = istDateKey(d);
     const found = result.find((r) => r._id === dateStr);
-    const label = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(d);
+    const label = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: IST_TIMEZONE }).format(d);
     dailyData.push({
       date: dateStr,
       amount: found ? found.total : 0,

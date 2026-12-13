@@ -76,6 +76,8 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   const [noteError, setNoteError] = useState(false);
   const noteRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  // Filled by the AI parser; there are no manual fields for these.
+  const [aiExtras, setAiExtras] = useState({ counterparty: "", isRecurring: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Lazily load the user's credit cards the first time a card is chosen.
@@ -104,6 +106,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
     setNote("");
     setNoteError(false);
     setDate(new Date().toISOString().split("T")[0]);
+    setAiExtras({ counterparty: "", isRecurring: false });
     setNlpMode(false);
     setNlpText("");
     setIsSubmitting(false);
@@ -118,7 +121,12 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       setAmount(String(result.data.amount));
       setCategory(result.data.category);
       setType(result.data.type);
-      if (result.data.paymentMode) setPaymentMode(result.data.paymentMode);
+      setPaymentMode(result.data.paymentMode);
+      setDate(result.data.date);
+      setAiExtras({
+        counterparty: result.data.counterparty,
+        isRecurring: result.data.isRecurring,
+      });
       setNote(String(result.data.description || nlpText).trim().slice(0, 80));
       setNlpMode(false);
       setStep("details"); // Skip to details for confirmation
@@ -170,7 +178,8 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       paymentMode,
       accountId: paymentMode === "credit_card" && accountId ? accountId : undefined,
       note: note.trim(),
-      isRecurring: false,
+      counterparty: aiExtras.counterparty || undefined,
+      isRecurring: aiExtras.isRecurring,
       date,
     });
 

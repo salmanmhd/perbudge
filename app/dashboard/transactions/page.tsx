@@ -5,6 +5,7 @@ import { getPeriodSummary } from "@/lib/actions/summary";
 import { getMyMonthlySummary } from "@/lib/actions/monthly-summary";
 import { isFinishedMonth } from "@/lib/monthly-ai-summary";
 import { parseHidden } from "@/lib/hidden-categories";
+import { parseTransactionSort } from "@/lib/transaction-sort";
 import { TransactionTable } from "@/components/dashboard/transaction-table";
 import { TransactionFilters } from "@/components/dashboard/transaction-filters";
 import { PeriodPicker } from "@/components/dashboard/period-picker";
@@ -25,6 +26,8 @@ interface PageProps {
     from?: string;
     to?: string;
     cat?: string;
+    sort?: string;
+    dir?: string;
   }>;
 }
 
@@ -40,6 +43,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const now = new Date();
   const hide = parseHidden(params.hide);
+  const sort = parseTransactionSort(params.sort, params.dir);
 
   let from: string;
   let to: string;
@@ -72,6 +76,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       categoryExact: params.cat?.slice(0, 60) || undefined,
       page: params.page ? Math.max(1, Number(params.page) || 1) : 1,
       limit: 25,
+      sort,
     }),
     showAi ? getMyMonthlySummary(month) : Promise.resolve(null),
   ]);
@@ -131,6 +136,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
           total={data.total}
           totalPages={data.totalPages ?? 1}
           currentPage={data.currentPage ?? 1}
+          sort={sort}
         />
       </div>
       </div>

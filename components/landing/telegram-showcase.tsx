@@ -36,10 +36,10 @@ const PRESET_CONVERSATION: ChatMessage[] = [
   {
     id: "msg-2",
     sender: "bot",
-    text: "✅ Saved ₹250 — biryani • Food",
+    text: "Saved ₹250 — biryani • Food",
     time: "2:14 PM",
     meta: {
-      buttons: ["🔄 Change Category", "❌ Undo"],
+      buttons: ["Change Category", "Undo"],
     },
   },
   {
@@ -51,10 +51,10 @@ const PRESET_CONVERSATION: ChatMessage[] = [
   {
     id: "msg-4",
     sender: "bot",
-    text: "✅ Saved ₹500 — petrol • Transport (Yesterday)",
+    text: "Saved ₹500 — petrol • Transport (Yesterday)",
     time: "2:15 PM",
     meta: {
-      buttons: ["🔄 Change Category", "❌ Undo"],
+      buttons: ["Change Category", "Undo"],
     },
   },
   {
@@ -66,7 +66,7 @@ const PRESET_CONVERSATION: ChatMessage[] = [
   {
     id: "msg-6",
     sender: "bot",
-    text: "📊 Financial Breakdown — October\n\n💰 Total Spent: ₹24,850 (18 expenses)\n🔥 Top Category: Rent (₹18,000 • 72%)\n\n• Rent: ₹18,000 (72%)\n• Food: ₹4,850 (20%)\n• Transport: ₹2,000 (8%)\n\n🤖 AI Co-pilot: Dining is on pace! Keep food under ₹6k to meet your savings target.",
+    text: "Financial Breakdown — October\n\nTotal Spent: ₹24,850 (18 expenses)\nTop Category: Rent (₹18,000 • 72%)\n\n• Rent: ₹18,000 (72%)\n• Food: ₹4,850 (20%)\n• Transport: ₹2,000 (8%)\n\nMunshi: Dining is on pace! Keep food under ₹6k to meet your savings target.",
     time: "2:16 PM",
   },
 ];
@@ -90,18 +90,18 @@ export function TelegramShowcase() {
 
     const lower = text.toLowerCase().trim();
     if (lower === "/today") {
-      botReplyText = "📅 Today's Expenses\nTotal: ₹750 (2 expenses)\n• ₹250 — biryani (Food)\n• ₹500 — petrol (Transport)";
+      botReplyText = "Today's Expenses\nTotal: ₹750 (2 expenses)\n• ₹250 — biryani (Food)\n• ₹500 — petrol (Transport)";
     } else if (lower === "/last") {
-      botReplyText = "🕒 Your Last 5 Expenses\n1. ₹500 — petrol • Transport (Yesterday)\n2. ₹250 — biryani • Food (Today)\n3. ₹1,200 — wifi • Bills (18 Oct)";
+      botReplyText = "Your Last 5 Expenses\n1. ₹500 — petrol • Transport (Yesterday)\n2. ₹250 — biryani • Food (Today)\n3. ₹1,200 — wifi • Bills (18 Oct)";
     } else if (lower === "/analysis") {
-      botReplyText = "📊 Financial Breakdown — October\n💰 Total: ₹24,850\n🔥 Top Category: Rent (72%)\n🤖 AI Tip: Keep weekend dining light to lock in savings.";
+      botReplyText = "Financial Breakdown — October\nTotal: ₹24,850\nTop Category: Rent (72%)\nMunshi: Keep weekend dining light to lock in savings.";
     } else {
       const match = text.match(/\d+/);
       const amount = match ? match[0] : "150";
       const desc = text.replace(/\d+/, "").replace(/#\w+/, "").trim() || "Expense";
       const cat = text.includes("#") ? text.match(/#(\w+)/)?.[1] || "Others" : "Others";
-      botReplyText = `✅ Saved ₹${amount} — ${desc} • ${cat.charAt(0).toUpperCase() + cat.slice(1)}`;
-      buttons = ["🔄 Change Category", "❌ Undo"];
+      botReplyText = `Saved ₹${amount} — ${desc} • ${cat.charAt(0).toUpperCase() + cat.slice(1)}`;
+      buttons = ["Change Category", "Undo"];
     }
 
     const botReply: ChatMessage = {

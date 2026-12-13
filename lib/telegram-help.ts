@@ -13,26 +13,26 @@ import {
 type Topic = "log" | "reports" | "money" | "cats" | "alerts" | "tips";
 
 const TOPICS: { id: Topic; label: string }[] = [
-  { id: "log", label: "✍️ Logging" },
-  { id: "reports", label: "📊 Reports" },
-  { id: "money", label: "🏦 EMIs & dues" },
-  { id: "cats", label: "🏷️ Categories" },
-  { id: "alerts", label: "🔔 Alerts" },
-  { id: "tips", label: "💡 Tips" },
+  { id: "log", label: "Logging" },
+  { id: "reports", label: "Reports" },
+  { id: "money", label: "EMIs & dues" },
+  { id: "cats", label: "Categories" },
+  { id: "alerts", label: "Alerts" },
+  { id: "tips", label: "Tips" },
 ];
 
 const OVERVIEW =
-  "💡 Perbudge bot\n\n" +
+  "Perbudge bot\n\n" +
   "Log anything by just sending it:\n" +
   "250 biryani\n" +
   "+5000 salary\n\n" +
   "Quick commands:\n" +
   "/today · /month · /budget · /emi · /owed · /ask\n\n" +
-  "Pick a topic for everything else 👇";
+  "Pick a topic for everything else";
 
 const TOPIC_TEXT: Record<Topic, string> = {
   log:
-    "✍️ Logging expenses & income\n\n" +
+    "Logging expenses & income\n\n" +
     "Send: amount + what it was\n" +
     "• 250 biryani\n" +
     "• ₹250 biryani  or  rs 250 biryani\n" +
@@ -47,35 +47,35 @@ const TOPIC_TEXT: Record<Topic, string> = {
     "• 1200 wifi 18/10  (18 Oct this year)\n" +
     "• 3000 rent 01/11/2026\n\n" +
     "After saving you get buttons:\n" +
-    "• ✏️ Category to change it\n" +
+    "• Category to change it\n" +
     "• ↩️ Undo to delete it\n" +
     "Only the latest message keeps its buttons.",
 
   reports:
-    "📊 Reports\n\n" +
+    "Reports\n\n" +
     "• /today: today's total and items\n" +
     "• /last: your last 5 expenses\n" +
     "• /month: this month's total\n" +
     "• /analysis: month breakdown by category + an AI tip\n" +
     "• /insights: spending insights right now\n" +
     "• /budget: safe-to-spend left, per-day amount, category limits\n" +
-    "• /ask <question>: ask AI about your money, e.g.\n" +
+    "• /ask <question>: ask Munshi about your money, e.g.\n" +
     "  /ask can I afford a ₹30k phone this month?\n" +
     "  /ask where am I overspending?",
 
   money:
-    "🏦 EMIs & money owed\n\n" +
+    "EMIs & money owed\n\n" +
     "Loans / EMIs:\n" +
     "• /emi (or /loans): all active EMIs, soonest due first\n" +
-    "• Tap ✅ Paid on a loan once its EMI is debited\n\n" +
+    "• Tap Paid on a loan once its EMI is debited\n\n" +
     "Money owed:\n" +
     "• /lent 500 Rahul dinner: Rahul owes you ₹500\n" +
     "• /borrowed 2000 Amit: you owe Amit ₹2,000\n" +
-    "• /owed: everything open, with ✅ Settle buttons\n\n" +
+    "• /owed: everything open, with Settle buttons\n\n" +
     "Add due dates and loans on the website to include them in your forecast.",
 
   cats:
-    "🏷️ Categories\n\n" +
+    "Categories\n\n" +
     "• /categories: manage them with buttons\n" +
     "• /cat add Pet care: new expense category\n" +
     "• /cat add +Freelance: new income category\n" +
@@ -85,8 +85,8 @@ const TOPIC_TEXT: Record<Topic, string> = {
     "The bot remembers: log '250 biryani' once as Food and next time it's filed as Food automatically.",
 
   alerts:
-    "🔔 Alerts & automatic messages\n\n" +
-    "• Budget alert: after a log, a warning when a category passes 80% of its monthly limit (🚨 at 100%)\n" +
+    "Alerts & automatic messages\n\n" +
+    "• Budget alert: after a log, a warning when a category passes 80% of its monthly limit (and again at 100%)\n" +
     "• Daily insights around 9 PM, only when there's something worth saying\n" +
     "• EMI reminder the evening before an EMI is due\n" +
     "• Monthly recap on the 1st: an AI summary of last month\n\n" +
@@ -95,7 +95,7 @@ const TOPIC_TEXT: Record<Topic, string> = {
     "Set category limits on the Budget page of the website.",
 
   tips:
-    "💡 Tips\n\n" +
+    "Tips\n\n" +
     "• Type / to see the command menu\n" +
     "• Keep descriptions short and consistent (milk, petrol) so search and auto-categories work well\n" +
     "• Logged the wrong amount? Tap ↩️ Undo and send it again\n" +

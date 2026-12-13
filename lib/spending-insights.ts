@@ -9,6 +9,7 @@ import type mongoose from "mongoose";
 import connectToDatabase from "@/lib/db";
 import Transaction from "@/lib/models/transaction";
 import User from "@/lib/models/user";
+import { istMidnight, istParts } from "@/lib/time";
 
 export type InsightTone = "urgent" | "watch" | "good" | "info";
 export type InsightKind =
@@ -31,18 +32,11 @@ export interface SpendingInsight {
   detail: string;
 }
 
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TONE_RANK: Record<InsightTone, number> = { urgent: 0, watch: 1, good: 2, info: 3 };
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** Shift a UTC instant into IST "wall clock" so getUTC* reads IST fields. */
-const ist = (d: Date) => new Date(d.getTime() + IST_OFFSET_MS);
-/** IST midnight of the given IST y/m/d, returned as a real UTC instant. */
-const istMidnight = (y: number, m: number, d: number) =>
-  new Date(Date.UTC(y, m, d) - IST_OFFSET_MS);
 
 interface Tx {
   amount: number;
@@ -69,11 +63,7 @@ export async function computeSpendingInsights(
 ): Promise<SpendingInsight[]> {
   await connectToDatabase();
 
-  const n = ist(now);
-  const y = n.getUTCFullYear();
-  const m = n.getUTCMonth();
-  const dayOfMonth = n.getUTCDate();
-  const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const { year: y, month: m, day: dayOfMonth, daysInMonth } = istParts(now);
 
   const thisStart = istMidnight(y, m, 1);
   const lastStart = istMidnight(y, m - 1, 1);
@@ -204,7 +194,7 @@ export async function computeSpendingInsights(
     let wkEnd = 0;
     let wkDay = 0;
     for (const t of recent) {
-      const dow = ist(t.date).getUTCDay();
+      const dow = istParts(t.date).weekday;
       if (dow === 0 || dow === 6) wkEnd += t.amount;
       else wkDay += t.amount;
     }
@@ -266,7 +256,7 @@ export async function computeSpendingInsights(
 
   // 8. No-spend days so far this month.
   if (dayOfMonth >= 7) {
-    const spendDays = new Set(thisMonth.map((t) => ist(t.date).getUTCDate()));
+    const spendDays = new Set(thisMonth.map((t) => istParts(t.date).day));
     const noSpend = dayOfMonth - spendDays.size;
     if (noSpend >= 3) {
       out.push({
@@ -319,23 +309,16 @@ function ordinal(n: number) {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-const TONE_EMOJI: Record<InsightTone, string> = {
-  urgent: "🚨",
-  watch: "⚠️",
-  good: "✅",
-  info: "💡",
-};
-
 /** Plain-text Telegram message (no parse_mode, so no escaping needed). */
 export function formatInsightsForTelegram(
   insights: SpendingInsight[],
   heading = "Today's insights"
 ): string {
   if (insights.length === 0) {
-    return `📈 ${heading}\n\nNothing notable yet. Keep logging and insights will show up here.`;
+    return `${heading}\n\nNothing notable yet. Keep logging and insights will show up here.`;
   }
   const lines = insights
     .slice(0, 5)
-    .map((i) => `${TONE_EMOJI[i.tone]} ${i.title}\n   ${i.detail}`);
-  return `📈 ${heading}\n\n${lines.join("\n\n")}`;
+    .map((i) => `${i.tone === "urgent" ? "⚠️" : "•"} ${i.title}\n   ${i.detail}`);
+  return `${heading}\n\n${lines.join("\n\n")}`;
 }

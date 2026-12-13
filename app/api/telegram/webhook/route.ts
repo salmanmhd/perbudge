@@ -12,7 +12,9 @@ import {
   type Category,
 } from "@/lib/categories";
 import { createCategoryForUserId, getCategoriesForUserId } from "@/lib/categories-store";
-import { auditFinancialsWithAi } from "@/lib/ai-audit";
+import { monthInsight } from "@/lib/ai/month-insight";
+import { AI_NAME } from "@/lib/ai/persona";
+import { istDayStart, istMonthStart, IST_TIMEZONE } from "@/lib/time";
 import {
   handleCategoryCallback,
   handleCategoryCommand,
@@ -105,7 +107,7 @@ function buildCategoryPickerKeyboard(
   const rows: InlineKeyboardMarkup["inline_keyboard"] = [];
   if (opts.createName && fits(`new:${expenseId}:${opts.createName}`)) {
     rows.push([
-      { text: `➕ Create "${titleCase(opts.createName)}"`, callback_data: `new:${expenseId}:${opts.createName}` },
+      { text: `Create "${titleCase(opts.createName)}"`, callback_data: `new:${expenseId}:${opts.createName}` },
     ]);
   }
   for (let i = 0; i < cats.length; i += 3) {
@@ -139,11 +141,7 @@ async function budgetAlert(
   );
   if (!budget || budget.limit <= 0) return null;
 
-  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-  const monthStart = new Date(
-    Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), 1) - IST_OFFSET_MS
-  );
+  const monthStart = istMonthStart();
   const [agg] = await Transaction.aggregate([
     {
       $match: {
@@ -158,15 +156,14 @@ async function budgetAlert(
   const spent = agg?.total ?? 0;
   const pct = Math.round((spent / budget.limit) * 100);
   if (pct < 80) return null;
-  const icon = pct >= 100 ? "🚨" : "⚠️";
-  return `${icon} ${category}: ${inr(spent)} of ${inr(budget.limit)} (${pct}%)`;
+  return `⚠️ ${category}: ${inr(spent)} of ${inr(budget.limit)} (${pct}%)`;
 }
 
 function buildResolvedKeyboard(expenseId: string): InlineKeyboardMarkup {
   return {
     inline_keyboard: [
       [
-        { text: "✏️ Category", callback_data: `pick:${expenseId}` },
+        { text: "Category", callback_data: `pick:${expenseId}` },
         { text: "↩️ Undo", callback_data: `del:${expenseId}` },
       ],
     ],
@@ -181,11 +178,7 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 /** Sum of today's expenses (India time) for the running total. */
 async function todayExpenseTotal(userId: mongoose.Types.ObjectId): Promise<number> {
-  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
-  const startUtc = new Date(
-    Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate()) - IST_OFFSET_MS
-  );
+  const startUtc = istDayStart();
   const [agg] = await Transaction.aggregate([
     { $match: { userId, type: "expense", date: { $gte: startUtc } } },
     { $group: { _id: null, total: { $sum: "$amount" } } },
@@ -379,7 +372,7 @@ export async function POST(req: NextRequest) {
         });
 
         if (deletedTx && messageId) {
-          await editTelegramMessageText(chatId, messageId, `🗑️ Removed ${inr(deletedTx.amount)} · ${deletedTx.note || "Expense"}`, {
+          await editTelegramMessageText(chatId, messageId, `Removed ${inr(deletedTx.amount)} · ${deletedTx.note || "Expense"}`, {
             reply_markup: { inline_keyboard: [] },
           });
           await answerCallbackQuery(callbackQueryId, "Deleted");
@@ -416,7 +409,7 @@ export async function POST(req: NextRequest) {
       if (!token) {
         await sendTelegramMessage(
           chatId,
-          "👋 Welcome to Perbudge!\n\nPlease open your web dashboard settings and click *Connect Telegram* to link your account.",
+          "Welcome to Perbudge!\n\nPlease open your web dashboard settings and click *Connect Telegram* to link your account.",
           { parse_mode: "Markdown" }
         );
         return NextResponse.json({ ok: true });
@@ -439,14 +432,14 @@ export async function POST(req: NextRequest) {
         const nameGreeting = user.firstName ? ` ${user.firstName}` : "";
         await sendTelegramMessage(
           chatId,
-          `✅ Account linked! Hi${nameGreeting}, send an expense like \`250 biryani\` or \`150 coffee #food\` to log it immediately.`,
+          `Account linked! Hi${nameGreeting}, send an expense like \`250 biryani\` or \`150 coffee #food\` to log it immediately.`,
           { parse_mode: "Markdown" }
         );
         await sendHelp(chatId).catch(() => {});
       } else {
         await sendTelegramMessage(
           chatId,
-          "❌ Invalid or expired linking token. Please generate a new link from your dashboard settings.",
+          "Invalid or expired linking token. Please generate a new link from your dashboard settings.",
           { parse_mode: "Markdown" }
         );
       }
@@ -463,7 +456,7 @@ export async function POST(req: NextRequest) {
     if (!user) {
       await sendTelegramMessage(
         chatId,
-        "🔒 Your Telegram is not linked to a Perbudge account.\n\nPlease open your web dashboard settings and click *Connect Telegram* to link.",
+        "Your Telegram is not linked to a Perbudge account.\n\nPlease open your web dashboard settings and click *Connect Telegram* to link.",
         { parse_mode: "Markdown" }
       );
       return NextResponse.json({ ok: true });
@@ -495,9 +488,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (command === "/today") {
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-      const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+      const startOfDay = istDayStart();
+      const endOfDay = new Date(istDayStart(1).getTime() - 1);
 
       const expenses = await Transaction.find({
         userId: user._id,
@@ -511,14 +503,14 @@ export async function POST(req: NextRequest) {
       if (count === 0) {
         await sendTelegramMessage(
           chatId,
-          `📅 *Today's Expenses*\n\nYou haven't logged any expenses today yet. Send something like \`250 biryani\` to start!`,
+          `*Today's Expenses*\n\nYou haven't logged any expenses today yet. Send something like \`250 biryani\` to start!`,
           { parse_mode: "Markdown" }
         );
         return NextResponse.json({ ok: true });
       }
 
       const countText = count === 1 ? "1 expense" : `${count} expenses`;
-      let reply = `📅 *Today's Expenses*\nTotal: *₹${total.toLocaleString("en-IN")}* (${countText})\n\n`;
+      let reply = `*Today's Expenses*\nTotal: *₹${total.toLocaleString("en-IN")}* (${countText})\n\n`;
 
       expenses.slice(0, 5).forEach((tx) => {
         reply += `• *₹${tx.amount.toLocaleString("en-IN")}* — ${escapeMd(tx.note || "Expense")} _(${escapeMd(getCategoryDisplay(tx.category, userCats))})_\n`;
@@ -544,18 +536,19 @@ export async function POST(req: NextRequest) {
       if (lastExpenses.length === 0) {
         await sendTelegramMessage(
           chatId,
-          "🕒 *Recent Expenses*\n\nYou haven't logged any expenses yet! Send something like `250 biryani` to get started.",
+          "*Recent Expenses*\n\nYou haven't logged any expenses yet! Send something like `250 biryani` to get started.",
           { parse_mode: "Markdown" }
         );
         return NextResponse.json({ ok: true });
       }
 
-      let reply = "🕒 *Your Last 5 Expenses*\n\n";
+      let reply = "*Your Last 5 Expenses*\n\n";
       lastExpenses.forEach((tx, idx) => {
         const d = new Date(tx.date || tx.createdAt);
         const formattedDate = d.toLocaleDateString("en-IN", {
           day: "numeric",
           month: "short",
+          timeZone: IST_TIMEZONE,
         });
         const categoryLabel = getCategoryDisplay(tx.category, userCats);
         reply += `${idx + 1}. *₹${tx.amount.toLocaleString("en-IN")}* — ${escapeMd(tx.note || "Expense")} • _${escapeMd(categoryLabel)}_ (${formattedDate})\n`;
@@ -567,9 +560,9 @@ export async function POST(req: NextRequest) {
 
     if (command === "/analysis") {
       const now = new Date();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-      const monthName = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+      const startOfMonth = istMonthStart();
+      const endOfMonth = new Date(istMonthStart(1).getTime() - 1);
+      const monthName = now.toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: IST_TIMEZONE });
 
       const monthExpenses = await Transaction.find({
         userId: user._id,
@@ -580,7 +573,7 @@ export async function POST(req: NextRequest) {
       if (monthExpenses.length === 0) {
         await sendTelegramMessage(
           chatId,
-          `📊 *Financial Breakdown — ${monthName}*\n\nNo expenses logged for this month yet. Start logging by sending an expense like \`250 biryani\`.`,
+          `*Financial Breakdown — ${monthName}*\n\nNo expenses logged for this month yet. Start logging by sending an expense like \`250 biryani\`.`,
           { parse_mode: "Markdown" }
         );
         return NextResponse.json({ ok: true });
@@ -605,32 +598,31 @@ export async function POST(req: NextRequest) {
 
       const topCategory = sortedCategories[0];
 
-      let reply = `📊 *Financial Breakdown — ${monthName}*\n\n`;
-      reply += `💰 *Total Spent:* ₹${totalSpend.toLocaleString("en-IN")} (${monthExpenses.length} ${monthExpenses.length === 1 ? "expense" : "expenses"})\n`;
-      reply += `🔥 *Top Category:* ${escapeMd(topCategory.label)} (₹${topCategory.amount.toLocaleString("en-IN")} • ${topCategory.percentage}%)\n\n`;
+      let reply = `*Financial Breakdown — ${monthName}*\n\n`;
+      reply += `*Total Spent:* ₹${totalSpend.toLocaleString("en-IN")} (${monthExpenses.length} ${monthExpenses.length === 1 ? "expense" : "expenses"})\n`;
+      reply += `*Top Category:* ${escapeMd(topCategory.label)} (₹${topCategory.amount.toLocaleString("en-IN")} • ${topCategory.percentage}%)\n\n`;
       reply += `*Category Breakdown:*\n`;
 
       for (const cat of sortedCategories) {
         reply += `• *${escapeMd(cat.label)}*: ₹${cat.amount.toLocaleString("en-IN")} (${cat.percentage}%)\n`;
       }
 
-      // Generate AI audit insight with robust model fallback (gemini-3.8-flash -> gemini-3.6-flash)
+      // A short note from the assistant; the breakdown still sends without it.
       try {
         const aiInsight = await withTyping(chatId, () =>
-          auditFinancialsWithAi({
+          monthInsight({
             monthName,
             totalSpend,
             count: monthExpenses.length,
-            topCategory,
             categoryBreakdown: sortedCategories,
           })
         );
 
         if (aiInsight) {
-          reply += `\n🤖 *AI Co-pilot Insight:*\n_${escapeMd(aiInsight)}_`;
+          reply += `\n*${AI_NAME} says:*\n_${escapeMd(aiInsight)}_`;
         }
       } catch (aiErr) {
-        console.warn("AI audit failed gracefully:", aiErr);
+        console.warn("AI insight failed:", aiErr);
       }
 
       await sendTelegramMessage(chatId, reply, { parse_mode: "Markdown" });
@@ -645,8 +637,8 @@ export async function POST(req: NextRequest) {
         await sendTelegramMessage(
           chatId,
           on
-            ? "🔔 Daily insights on. You'll get them around 9 PM."
-            : "🔕 Daily insights muted. Send /insights on to turn them back on."
+            ? "Daily insights on. You'll get them around 9 PM."
+            : "Daily insights muted. Send /insights on to turn them back on."
         );
         return NextResponse.json({ ok: true });
       }
@@ -656,9 +648,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (command === "/month") {
-      const now = new Date();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+      const startOfMonth = istMonthStart();
+      const endOfMonth = new Date(istMonthStart(1).getTime() - 1);
 
       const expenses = await Transaction.find({
         userId: user._id,
@@ -672,7 +663,7 @@ export async function POST(req: NextRequest) {
 
       await sendTelegramMessage(
         chatId,
-        `📊 *This Month's Expenses*\nTotal: ₹${total.toLocaleString("en-IN")} (${countText})`,
+        `*This Month's Expenses*\nTotal: ₹${total.toLocaleString("en-IN")} (${countText})`,
         { parse_mode: "Markdown" }
       );
       return NextResponse.json({ ok: true });

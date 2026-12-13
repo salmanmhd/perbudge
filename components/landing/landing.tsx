@@ -100,7 +100,7 @@ export function Landing() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-70" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                AI money co-pilot · made for India · Telegram bot enabled
+                AI money bookkeeper · made for India · Telegram bot enabled
               </p>
 
               <h1 className="mt-6 text-[clamp(2.75rem,7vw,5rem)] leading-[0.98] font-semibold tracking-[-0.04em] text-zinc-900">
@@ -407,7 +407,7 @@ export function Landing() {
           <div className="grid gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
             <Reveal>
               <p className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-800">
-                <Sparkles className="h-3.5 w-3.5" /> The co-pilot
+                <Sparkles className="h-3.5 w-3.5" /> Meet Munshi
               </p>
               <h2 className="mt-6 text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-balance">
                 Advice built on your{" "}

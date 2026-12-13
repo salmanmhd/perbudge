@@ -34,9 +34,9 @@ type TgUser = {
 
 const PENDING_TTL_MS = 10 * 60 * 1000;
 const KIND_LABEL: Record<CategoryKind, string> = {
-  expense: "💸 Expense",
-  income: "💰 Income",
-  both: "🔁 Both",
+  expense: "Expense",
+  income: "Income",
+  both: "Both",
 };
 const NEXT_KIND: Record<CategoryKind, CategoryKind> = {
   expense: "income",
@@ -67,9 +67,9 @@ function listView(cats: Category[]): { text: string; markup: InlineKeyboardMarku
       cats.slice(i, i + 2).map((c) => ({ text: c.label, callback_data: `cm:o:${c.id}` }))
     );
   }
-  rows.push([{ text: "➕ Add category", callback_data: "cm:add" }]);
+  rows.push([{ text: "Add category", callback_data: "cm:add" }]);
   return {
-    text: `🗂 Your categories (${cats.length})\nTap one to rename, change type or delete.`,
+    text: `Your categories (${cats.length})\nTap one to rename, change type or delete.`,
     markup: { inline_keyboard: rows },
   };
 }
@@ -82,11 +82,11 @@ async function detailView(userId: mongoose.Types.ObjectId, c: Category) {
   const isFallback = c.id === FALLBACK_CATEGORY_ID;
   const rows: InlineKeyboardMarkup["inline_keyboard"] = [
     [
-      { text: "✏️ Rename", callback_data: `cm:r:${c.id}` },
-      ...(isFallback ? [] : [{ text: "🔁 Change type", callback_data: `cm:t:${c.id}` }]),
+      { text: "Rename", callback_data: `cm:r:${c.id}` },
+      ...(isFallback ? [] : [{ text: "Change type", callback_data: `cm:t:${c.id}` }]),
     ],
   ];
-  if (!isFallback) rows.push([{ text: "🗑️ Delete", callback_data: `cm:d:${c.id}` }]);
+  if (!isFallback) rows.push([{ text: "Delete", callback_data: `cm:d:${c.id}` }]);
   rows.push([{ text: "⬅️ All categories", callback_data: "cm:l" }]);
   return {
     text:
@@ -164,7 +164,7 @@ export async function handleCategoryCallback(
       {
         inline_keyboard: [
           [
-            { text: "🗑️ Yes, delete", callback_data: `cm:dy:${cat.id}` },
+            { text: "Yes, delete", callback_data: `cm:dy:${cat.id}` },
             { text: "Cancel", callback_data: `cm:o:${cat.id}` },
           ],
         ],
@@ -178,7 +178,7 @@ export async function handleCategoryCallback(
     if (!res.success) return answerCallbackQuery(callbackQueryId, res.error, true);
     refresh();
     const v = listView(await getCategoriesForUserId(user._id));
-    await edit(`🗑️ Deleted ${cat.label}.\n\n${v.text}`, v.markup);
+    await edit(`Deleted ${cat.label}.\n\n${v.text}`, v.markup);
     return answerCallbackQuery(callbackQueryId, "Deleted");
   }
 
@@ -188,7 +188,7 @@ export async function handleCategoryCallback(
 // ── Commands ──────────────────────────────────────────────────────────────
 
 const CAT_HELP =
-  "🗂 Manage categories\n\n" +
+  "Manage categories\n\n" +
   "/categories: list with buttons\n" +
   "/cat add Pet care: new expense category\n" +
   "/cat add +Freelance: new income category\n" +
@@ -213,8 +213,8 @@ async function addCategory(user: TgUser, chatId: number, raw: string) {
     return;
   }
   refresh();
-  await sendTelegramMessage(chatId, `✅ Added ${res.category!.label} (${KIND_LABEL[kind]})`, {
-    reply_markup: { inline_keyboard: [[{ text: "🗂 All categories", callback_data: "cm:l" }]] },
+  await sendTelegramMessage(chatId, `Added ${res.category!.label} (${KIND_LABEL[kind]})`, {
+    reply_markup: { inline_keyboard: [[{ text: "All categories", callback_data: "cm:l" }]] },
   });
 }
 
@@ -225,8 +225,8 @@ async function renameCategory(user: TgUser, chatId: number, slug: string, raw: s
     return;
   }
   refresh();
-  await sendTelegramMessage(chatId, `✅ Renamed to ${res.category!.label}`, {
-    reply_markup: { inline_keyboard: [[{ text: "🗂 All categories", callback_data: "cm:l" }]] },
+  await sendTelegramMessage(chatId, `Renamed to ${res.category!.label}`, {
+    reply_markup: { inline_keyboard: [[{ text: "All categories", callback_data: "cm:l" }]] },
   });
 }
 
@@ -296,7 +296,7 @@ export async function handleCategoryCommand(
         reply_markup: {
           inline_keyboard: [
             [
-              { text: "🗑️ Yes, delete", callback_data: `cm:dy:${cat.id}` },
+              { text: "Yes, delete", callback_data: `cm:dy:${cat.id}` },
               { text: "Cancel", callback_data: `cm:o:${cat.id}` },
             ],
           ],

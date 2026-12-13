@@ -1,31 +1,11 @@
-import { generateWithModelFallback } from "@/lib/ai-audit";
-
-const NO_DATA = "not recorded any financial data";
+import { generateText } from "@/lib/ai/client";
+import { DIGEST_SYSTEM, dataBlock } from "@/lib/ai/prompts";
 
 /**
- * Generate a weekly digest from a pre-built context string.
- * Shared by the Insights page and the weekly email cron.
+ * Weekly digest from a finance snapshot. Null when the AI is unavailable, so the
+ * email never carries an error message as if it were advice.
  */
-export async function generateDigestFromContext(context: string): Promise<string> {
-  if (!context || context.includes(NO_DATA)) {
-    return "You don't have enough data yet. Log a few transactions and set your income to get a personalised weekly digest.";
-  }
-
-  try {
-    const result = await generateWithModelFallback(
-      `You are Perbudge, a calm, sharp financial co-pilot for Indian households.
-Write a short "Weekly Digest" from the data below. Structure:
-1. One warm one-line summary of how the money flowed.
-2. 2–3 specific observations that matter (name real categories/amounts; flag overspend vs the 50/30/20 split, high credit utilisation, or heavy EMI load if present).
-3. One concrete, doable action for the coming week.
-Be direct and specific to THEIR numbers. No generic filler, no lectures. Clean Markdown (bold, short lists). Amounts in ₹.
-
-${context}`
-    );
-
-    return result.text || "Failed to generate digest.";
-  } catch (error) {
-    console.error("Digest error:", error);
-    return "Error generating AI digest. Please ensure your Gemini API key is configured.";
-  }
+export async function generateDigestFromContext(context: string): Promise<string | null> {
+  const result = await generateText(dataBlock(context), { system: DIGEST_SYSTEM });
+  return result.success ? result.data : null;
 }

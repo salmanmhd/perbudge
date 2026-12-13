@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { analyzeFinances, type FinancialIssue } from "@/app/actions/chat";
+import { analyzeFinances } from "@/app/actions/chat";
+import type { Finding } from "@/lib/ai/findings";
 import {
   AlertTriangle,
   Eye,
@@ -37,7 +38,7 @@ const SEVERITY = {
 const ORDER = { urgent: 0, watch: 1, good: 2 };
 
 export function FinancialHealth() {
-  const [issues, setIssues] = useState<FinancialIssue[] | null>(null);
+  const [issues, setIssues] = useState<Finding[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +46,7 @@ export function FinancialHealth() {
   const apply = useCallback((res: Awaited<ReturnType<typeof analyzeFinances>>) => {
     if (res.success) {
       setIssues(
-        [...res.issues].sort((a, b) => ORDER[a.severity] - ORDER[b.severity])
+        [...res.issues].sort((a, b) => ORDER[a.level] - ORDER[b.level])
       );
     } else {
       setError(res.error || "Analysis failed.");
@@ -57,7 +58,7 @@ export function FinancialHealth() {
   const run = useCallback(() => {
     setLoading(true);
     setError(null);
-    return analyzeFinances().then(apply);
+    return analyzeFinances(true).then(apply);
   }, [apply]);
 
   useEffect(() => {
@@ -120,7 +121,7 @@ export function FinancialHealth() {
       {!loading && issues && issues.length > 0 && (
         <div className="space-y-3">
           {issues.map((issue, i) => {
-            const s = SEVERITY[issue.severity] || SEVERITY.watch;
+            const s = SEVERITY[issue.level] || SEVERITY.watch;
             const Icon = s.icon;
             return (
               <div

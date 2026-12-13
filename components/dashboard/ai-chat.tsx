@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { chatWithAi } from "@/app/actions/chat";
+import { AI_NAME } from "@/lib/ai/persona";
 
 interface Message {
   id: string;
@@ -27,8 +28,7 @@ interface Message {
 const INITIAL_MESSAGE: Message = {
   id: "init-1",
   role: "assistant",
-  content:
-    "Hi, I'm Perbudge! I have real-time visibility into your transactions, monthly budgets, EMIs, and savings goals. Ask me anything about your money — like checking if you can afford a purchase, analyzing food spend, or pacing this month's budget.",
+  content: `Namaste, I'm ${AI_NAME}. I keep your accounts: spending, budgets, EMIs and dues. Ask me whether you can afford something, where the money went, or how this month is going.`,
   timestamp: "Just now",
 };
 
@@ -270,10 +270,7 @@ export function AiChat() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold tracking-tight text-foreground">
-                Perbudge Co-pilot
-              </span>
-              <span className="hidden sm:inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                Gemini 3.6 Flash
+                {AI_NAME}
               </span>
             </div>
             <p className="text-[11px] text-muted-foreground hidden sm:block">
@@ -470,7 +467,7 @@ export function AiChat() {
         </div>
 
         <p className="text-[11px] text-center text-muted-foreground/60 mt-2">
-          Perbudge AI provides personal insights based on your logged finances. Always verify major decisions.
+          {AI_NAME} works only from what you have logged. Check big decisions yourself.
         </p>
       </div>
     </div>

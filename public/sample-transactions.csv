@@ -1,0 +1,6 @@
+date,type,amount,category,description,payment_mode,counterparty,tags,recurring
+2026-11-01,income,65000,Salary,November salary,cash,Acme Ltd,,no
+2026-11-02,expense,18000,Rent,House rent,cash,Landlord,,yes
+2026-11-03,expense,20,Food,Chai,cash,,,no
+2026-11-03,expense,20,Food,Chai,cash,,,no
+05/11/2026,expense,1450.50,Shopping,School shoes,credit_card,Bata,kids;school,no

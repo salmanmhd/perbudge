@@ -1,5 +1,6 @@
 import { AiChat } from "@/components/dashboard/ai-chat";
 import { Sparkles, ShieldCheck } from "lucide-react";
+import { AI_NAME } from "@/lib/ai/persona";
 
 export default function AskAIPage() {
   return (
@@ -9,14 +10,14 @@ export default function AskAIPage() {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-              Ask AI Co-pilot
+              Ask {AI_NAME}
             </h1>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-primary/10 text-primary border border-primary/20">
               <Sparkles className="w-3 h-3" /> Live Context
             </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Trained on your real spending, budgets, EMIs, and monthly take-home income.
+            Answers from your own spending, budgets, EMIs and income.
           </p>
         </div>
 

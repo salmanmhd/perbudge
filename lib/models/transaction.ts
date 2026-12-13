@@ -15,6 +15,8 @@ export interface ITransaction extends Document {
   counterparty?: string;
   date: Date;
   isRecurring: boolean;
+  /** Set by bulk upload; unique per user so a file can't be imported twice. */
+  importKey?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +34,7 @@ const TransactionSchema = new Schema<ITransaction>(
     counterparty: { type: String },
     date: { type: Date, required: true, default: Date.now },
     isRecurring: { type: Boolean, default: false },
+    importKey: { type: String },
   },
   { timestamps: true }
 );
@@ -39,6 +42,10 @@ const TransactionSchema = new Schema<ITransaction>(
 // Nearly every query is "this user's transactions in a date range".
 TransactionSchema.index({ userId: 1, date: -1 });
 TransactionSchema.index({ userId: 1, type: 1, date: -1 });
+TransactionSchema.index(
+  { userId: 1, importKey: 1 },
+  { unique: true, partialFilterExpression: { importKey: { $type: "string" } } }
+);
 
 const Transaction = (models.Transaction as mongoose.Model<ITransaction> | undefined) ?? mongoose.model<ITransaction>("Transaction", TransactionSchema);
 

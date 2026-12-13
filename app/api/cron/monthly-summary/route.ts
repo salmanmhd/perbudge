@@ -4,6 +4,7 @@ import User from "@/lib/models/user";
 import { ensureMonthlySummary, previousMonthKey } from "@/lib/monthly-ai-summary";
 import { sendTelegramMessage } from "@/lib/telegram";
 import { errorMessage } from "@/lib/errors";
+import { isCronRequest } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -14,8 +15,7 @@ export const maxDuration = 300;
  * Safe to re-run: months that already have a recap are skipped.
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!isCronRequest(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       if (u.telegramChatId) {
         const [y, m] = month.split("-").map(Number);
         const name = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-        await sendTelegramMessage(u.telegramChatId, `🗓️ Your ${name} recap\n\n${res.text}`).catch(() => {});
+        await sendTelegramMessage(u.telegramChatId, `Your ${name} recap\n\n${res.text}`).catch(() => {});
       }
     } catch (e) {
       failures.push(`${u._id}: ${errorMessage(e, "failed")}`);

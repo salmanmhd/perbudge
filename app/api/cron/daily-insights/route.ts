@@ -5,6 +5,7 @@ import { sendTelegramMessage } from "@/lib/telegram";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import { emiReminderText } from "@/lib/telegram-features";
 import { errorMessage } from "@/lib/errors";
+import { isCronRequest } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -15,8 +16,7 @@ export const maxDuration = 60;
  * who hasn't muted it, but only when there's something worth saying.
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!isCronRequest(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

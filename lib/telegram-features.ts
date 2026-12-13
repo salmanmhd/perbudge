@@ -19,7 +19,10 @@ import {
   round2,
 } from "@/lib/finance";
 import { computeSnapshotForUser, formatSnapshotContext } from "@/lib/actions/finance-snapshot";
-import { generateWithModelFallback } from "@/lib/ai-audit";
+import { generateText } from "@/lib/ai/client";
+import { AI_NAME } from "@/lib/ai/persona";
+import { telegramSystem } from "@/lib/ai/prompts";
+import { istMonthStart, istParts, IST_TIMEZONE } from "@/lib/time";
 import {
   answerCallbackQuery,
   editTelegramMessageText,
@@ -50,7 +53,7 @@ async function loansView(userId: mongoose.Types.ObjectId): Promise<{
   const loans = await Loan.find({ userId, status: "active" }).lean();
   if (loans.length === 0) {
     return {
-      text: "🏦 No active loans or EMIs. Add them on the Loans page of the dashboard.",
+      text: "No active loans or EMIs. Add them on the Loans page of the dashboard.",
       keyboard: { inline_keyboard: [] },
     };
   }
@@ -58,13 +61,13 @@ async function loansView(userId: mongoose.Types.ObjectId): Promise<{
 
   const monthly = loans.reduce((s, l) => s + l.emiAmount, 0);
   const outstanding = loans.reduce((s, l) => s + loanOutstanding(l), 0);
-  const lines = [`🏦 EMIs: ${inr(monthly)}/month · ${inr(outstanding)} outstanding`, ""];
+  const lines = [`EMIs: ${inr(monthly)}/month · ${inr(outstanding)} outstanding`, ""];
   const rows: InlineKeyboardMarkup["inline_keyboard"] = [];
   for (const l of loans) {
     lines.push(
       `• ${l.name}: ${inr(l.emiAmount)}, ${dueLabel(l.dueDay)} · ${l.emisPaid}/${l.tenureMonths} paid`
     );
-    rows.push([{ text: `✅ Paid ${l.name}`.slice(0, 60), callback_data: `emi:${String(l._id)}` }]);
+    rows.push([{ text: `Paid ${l.name}`.slice(0, 60), callback_data: `emi:${String(l._id)}` }]);
   }
   lines.push("", "Tap a button after an EMI is debited.");
   return { text: lines.join("\n"), keyboard: { inline_keyboard: rows } };
@@ -80,7 +83,7 @@ async function owedView(userId: mongoose.Types.ObjectId): Promise<{
   if (rows.length === 0) {
     return {
       text:
-        "🤝 Nothing owed either way.\n\nLog one with:\n/lent 500 Rahul — they owe you\n/borrowed 500 Rahul — you owe them",
+        "Nothing owed either way.\n\nLog one with:\n/lent 500 Rahul — they owe you\n/borrowed 500 Rahul — you owe them",
       keyboard: { inline_keyboard: [] },
     };
   }
@@ -90,7 +93,7 @@ async function owedView(userId: mongoose.Types.ObjectId): Promise<{
     if (e.direction === "receivable") receivable += ledgerOutstanding(e);
     else payable += ledgerOutstanding(e);
   }
-  const lines = [`🤝 Owed to you ${inr(receivable)} · You owe ${inr(payable)}`, ""];
+  const lines = [`Owed to you ${inr(receivable)} · You owe ${inr(payable)}`, ""];
   const kb: InlineKeyboardMarkup["inline_keyboard"] = [];
   for (const e of rows.slice(0, 10)) {
     const out = ledgerOutstanding(e);
@@ -100,7 +103,7 @@ async function owedView(userId: mongoose.Types.ObjectId): Promise<{
         ? `• ${who} owes you ${inr(out)}${e.description ? ` (${e.description})` : ""}`
         : `• You owe ${who} ${inr(out)}${e.description ? ` (${e.description})` : ""}`
     );
-    kb.push([{ text: `✅ Settle ${who} ${inr(out)}`.slice(0, 60), callback_data: `led:${String(e._id)}` }]);
+    kb.push([{ text: `Settle ${who} ${inr(out)}`.slice(0, 60), callback_data: `led:${String(e._id)}` }]);
   }
   if (rows.length > 10) lines.push(`…and ${rows.length - 10} more on the dashboard`);
   return { text: lines.join("\n"), keyboard: { inline_keyboard: kb } };
@@ -109,10 +112,9 @@ async function owedView(userId: mongoose.Types.ObjectId): Promise<{
 /* ── Budget ───────────────────────────────────────────────────── */
 
 async function budgetText(user: TgUser): Promise<string> {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeft = daysInMonth - now.getDate() + 1;
+  const startOfMonth = istMonthStart();
+  const { day, daysInMonth } = istParts();
+  const daysLeft = daysInMonth - day + 1;
 
   const [spendAgg, emiAgg] = await Promise.all([
     Transaction.aggregate([
@@ -130,7 +132,7 @@ async function budgetText(user: TgUser): Promise<string> {
   const emis = emiAgg[0]?.total ?? 0;
   const income = user.monthlyIncome || 0;
 
-  const lines = [`💰 Budget — ${now.toLocaleString("en-IN", { month: "long" })}`, ""];
+  const lines = [`Budget — ${new Date().toLocaleString("en-IN", { month: "long", timeZone: IST_TIMEZONE })}`, ""];
   if (income > 0) {
     const savingsPct = user.savingsTargetPct ?? 20;
     const savings = round2((income * savingsPct) / 100);
@@ -140,8 +142,8 @@ async function budgetText(user: TgUser): Promise<string> {
       `Income ${inr(income)} − EMIs ${inr(emis)} − savings ${inr(savings)} = ${inr(free)} to spend`,
       `Spent so far: ${inr(spent)}`,
       left >= 0
-        ? `✅ Safe to spend: ${inr(left)} (~${inr(Math.floor(left / daysLeft))}/day for ${daysLeft} days)`
-        : `🚨 Over by ${inr(-left)}. Savings target is at risk.`
+        ? `Safe to spend: ${inr(left)} (~${inr(Math.floor(left / daysLeft))}/day for ${daysLeft} days)`
+        : `⚠️ Over by ${inr(-left)}. Savings target is at risk.`
     );
   } else {
     lines.push(`Spent so far: ${inr(spent)}`, "Set your monthly income on the Budget page to see safe-to-spend.");
@@ -153,26 +155,22 @@ async function budgetText(user: TgUser): Promise<string> {
     for (const b of budgets) {
       const s = spendBy[b.category.toLowerCase()] || 0;
       const pct = Math.round((s / b.limit) * 100);
-      const icon = pct >= 100 ? "🚨" : pct >= 80 ? "⚠️" : "•";
+      const icon = pct >= 80 ? "⚠️" : "•";
       lines.push(`${icon} ${b.category}: ${inr(s)} / ${inr(b.limit)} (${pct}%)`);
     }
   }
   return lines.join("\n");
 }
 
-/* ── Ask AI ───────────────────────────────────────────────────── */
+/* ── Ask Munshi ───────────────────────────────────────────────────── */
 
 async function askAi(user: TgUser, question: string): Promise<string> {
   const snapshot = await computeSnapshotForUser(user._id, user);
-  const res = await generateWithModelFallback(question, {
-    systemInstruction:
-      "You are Perbudge's personal finance co-pilot, replying inside Telegram. " +
-      "Answer using the user's data below. Be concrete with ₹ numbers, at most ~120 words, " +
-      "plain text only (no Markdown, no tables). You are not a licensed advisor; don't recommend specific investment products.\n\n" +
-      formatSnapshotContext(snapshot),
-    temperature: 0.4,
+  const res = await generateText(question.slice(0, 500), {
+    system: telegramSystem(formatSnapshotContext(snapshot)),
+    speed: "fast",
   });
-  return res.text || "🤖 AI is unavailable right now. Try again in a bit.";
+  return res.success ? res.data : `${AI_NAME} is unavailable right now. Try again in a bit.`;
 }
 
 /* ── Command + callback entry points ──────────────────────────── */
@@ -222,8 +220,8 @@ export async function handleFeatureCommand(
     revalidatePath("/dashboard");
     await sendTelegramMessage(
       chatId,
-      receivable ? `🤝 Noted: ${name} owes you ${inr(amount)}.` : `🤝 Noted: you owe ${name} ${inr(amount)}.`,
-      { reply_markup: { inline_keyboard: [[{ text: "📋 All dues", callback_data: "owedlist" }]] } }
+      receivable ? `Noted: ${name} owes you ${inr(amount)}.` : `Noted: you owe ${name} ${inr(amount)}.`,
+      { reply_markup: { inline_keyboard: [[{ text: "All dues", callback_data: "owedlist" }]] } }
     );
     return true;
   }
@@ -283,7 +281,7 @@ export async function handleFeatureCallback(
     const left = loanRemainingEmis(loan);
     await answerCallbackQuery(
       callbackQueryId,
-      left === 0 ? `🎉 ${loan.name} is fully paid off!` : `${loan.name}: ${left} EMIs left`,
+      left === 0 ? `${loan.name} is fully paid off!` : `${loan.name}: ${left} EMIs left`,
       left === 0
     );
     const v = await loansView(user._id);
@@ -313,5 +311,5 @@ export async function emiReminderText(userId: mongoose.Types.ObjectId): Promise<
   const due = loans.filter((l) => daysUntil(nextDueDate(l.dueDay)) === 1);
   if (due.length === 0) return null;
   const lines = due.map((l) => `• ${l.name}: ${inr(l.emiAmount)}`);
-  return `⏰ EMI due tomorrow — keep the balance ready:\n${lines.join("\n")}\n\nSend /emi to mark it paid.`;
+  return `EMI due tomorrow — keep the balance ready:\n${lines.join("\n")}\n\nSend /emi to mark it paid.`;
 }

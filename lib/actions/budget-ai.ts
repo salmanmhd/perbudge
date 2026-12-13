@@ -1,19 +1,15 @@
 "use server";
 
-import { Type } from "@google/genai";
 import { getBudgetPlan } from "@/lib/actions/budget";
+import { ensureUserInDb } from "@/lib/actions/dashboard-data";
+import { cachedAi } from "@/lib/ai/cache";
 import { formatINR } from "@/lib/finance";
-import { aiErrorMessage } from "@/lib/ai/errors";
-import { generateWithModelFallback } from "@/lib/ai-audit";
+import { generateJson } from "@/lib/ai/client";
+import { COACH_SYSTEM, dataBlock } from "@/lib/ai/prompts";
+import { FINDINGS_SCHEMA, readFindings, type Finding, type Level } from "@/lib/ai/findings";
 
-export type CoachTone = "good" | "watch" | "urgent";
-
-export interface BudgetTip {
-  title: string;
-  tone: CoachTone;
-  detail: string;
-  action: string;
-}
+export type CoachTone = Level;
+export type BudgetTip = Omit<Finding, "level"> & { tone: CoachTone };
 
 export interface BudgetCoaching {
   success: boolean;
@@ -28,7 +24,7 @@ export interface BudgetCoaching {
  * on the current month: pace vs. limits, which categories are about to blow the
  * budget, and concrete moves to finish the month within plan.
  */
-export async function getBudgetCoaching(): Promise<BudgetCoaching> {
+export async function getBudgetCoaching(fresh = false): Promise<BudgetCoaching> {
   const plan = await getBudgetPlan();
 
   if (plan.monthlyIncome <= 0) {
@@ -41,8 +37,10 @@ export async function getBudgetCoaching(): Promise<BudgetCoaching> {
   }
 
   const daysLeft = plan.daysInMonth - plan.daysElapsed;
-  const projectedSavings = plan.monthlyIncome - plan.projectedMonthEndSpend;
-  const onTrack = plan.projectedMonthEndSpend <= plan.monthlyIncome;
+  // EMIs are a fixed outflow tracked on the Loans page, on top of logged spend.
+  const projectedOutflow = plan.projectedMonthEndSpend + plan.monthlyEmiTotal;
+  const projectedSavings = plan.monthlyIncome - projectedOutflow;
+  const onTrack = projectedOutflow <= plan.monthlyIncome;
 
   // Build a tight, numeric brief for the model.
   const lines: string[] = [];
@@ -55,12 +53,16 @@ export async function getBudgetCoaching(): Promise<BudgetCoaching> {
   lines.push(
     `At the current daily pace, projected month-end spend: ${formatINR(
       plan.projectedMonthEndSpend
-    )} → projected savings ${formatINR(projectedSavings)}.`
+    )}, so projected savings after EMIs: ${formatINR(projectedSavings)}.`
+  );
+  lines.push(`Monthly EMIs: ${formatINR(plan.monthlyEmiTotal)}.`);
+  lines.push(
+    `Safe to spend for the rest of the month (after EMIs and savings target): ${formatINR(plan.safeToSpendLeft)}.`
   );
   lines.push("");
   lines.push("50/30/20 buckets (spent / target this month):");
   for (const b of plan.buckets) {
-    const val = b.bucket === "savings" ? plan.projectedSavings : b.spent;
+    const val = b.bucket === "savings" ? projectedSavings : b.spent;
     lines.push(
       `- ${b.bucket}: ${formatINR(Math.max(0, val))} / ${formatINR(b.targetAmount)}`
     );
@@ -82,40 +84,28 @@ export async function getBudgetCoaching(): Promise<BudgetCoaching> {
   }
 
   try {
-    const result = await generateWithModelFallback(
-      `You are Perbudge's budget coach for an Indian household. Your ONLY job is to help them finish THIS month within their plan. Study the numbers and give 3–5 specific, doable tips. Prioritise categories/buckets that are pacing over their limit. When on track, reinforce it and suggest how to lock in the surplus. Ground every tip in their actual numbers. Be concrete about rupee amounts and days remaining — no generic advice.
+    const userId = await ensureUserInDb();
+    if (!userId) return { success: false, onTrack, tips: [], error: "Please sign in again." };
 
-Severity guide:
-- "urgent": on pace to overspend a limit/income, or already over.
-- "watch": pacing close to a limit; a small correction keeps them safe.
-- "good": comfortably within plan — reinforce and channel the surplus.
-
-${lines.join("\n")}`,
-      {
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING, description: "Short headline, 3–6 words." },
-                tone: { type: Type.STRING, enum: ["good", "watch", "urgent"] },
-                detail: { type: Type.STRING, description: "1–2 sentences with real numbers." },
-                action: { type: Type.STRING, description: "One concrete move for the rest of the month." },
-              },
-              required: ["title", "tone", "detail", "action"],
-            },
-          },
-        },
-      }
+    const input = dataBlock(lines.join("\n"));
+    const result = await cachedAi(
+      userId,
+      "coach",
+      COACH_SYSTEM + input,
+      () =>
+        generateJson(input, {
+          system: COACH_SYSTEM,
+          schema: FINDINGS_SCHEMA,
+          read: readFindings,
+          fallbackError: "Could not generate coaching right now.",
+        }),
+      fresh
     );
-
-    if (!result.success || !result.text) return { success: false, onTrack, tips: [], error: result.error || "No response" };
-    const tips = JSON.parse(result.text) as BudgetTip[];
+    if (!result.success) return { success: false, onTrack, tips: [], error: result.error };
+    const tips = result.data.map(({ level, ...tip }) => ({ ...tip, tone: level }));
     return { success: true, onTrack, tips };
   } catch (error) {
     console.error("getBudgetCoaching error:", error);
-    return { success: false, onTrack, tips: [], error: aiErrorMessage(error, "Could not generate coaching right now.") };
+    return { success: false, onTrack, tips: [], error: "Could not generate coaching right now." };
   }
 }

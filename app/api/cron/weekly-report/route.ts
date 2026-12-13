@@ -9,6 +9,7 @@ import { generateDigestFromContext } from "@/lib/ai/digest";
 import { renderWeeklyReportEmail } from "@/lib/email/weekly-report";
 import { sendEmail } from "@/lib/email/send";
 import { errorMessage } from "@/lib/errors";
+import { isCronRequest } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,9 +28,7 @@ function appUrl(req: NextRequest): string {
  * builds each one's AI digest, and emails the report.
  */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const authHeader = req.headers.get("authorization");
-  if (secret && authHeader !== `Bearer ${secret}`) {
+  if (!isCronRequest(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

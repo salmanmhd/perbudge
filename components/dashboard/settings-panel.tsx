@@ -94,7 +94,7 @@ export function SettingsPanel() {
             <p>AI-powered personal finance for Indian families.</p>
             <p className="text-xs">
               Track spending, credit cards, EMIs, money owed, and budgets — with
-              an AI co-pilot and weekly email reports.
+              Munshi, your AI bookkeeper, and weekly email reports.
             </p>
             <p className="text-xs">Built with Next.js · Clerk · MongoDB · Gemini Flash</p>
           </div>

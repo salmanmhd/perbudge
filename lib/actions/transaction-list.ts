@@ -4,6 +4,9 @@ import { ensureUserInDb } from "./dashboard-data";
 import type mongoose from "mongoose";
 import Transaction, { type ITransaction } from "@/lib/models/transaction";
 import { hiddenRegexes } from "@/lib/hidden-categories";
+import { DEFAULT_TRANSACTION_SORT, TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export async function getAllTransactions(filters?: {
   type?: string;
@@ -18,6 +21,7 @@ export async function getAllTransactions(filters?: {
   /** Inclusive date window. */
   from?: Date;
   to?: Date;
+  sort?: TransactionSort;
 }) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { transactions: [], total: 0, totals: { income: 0, expense: 0 } };
@@ -32,7 +36,7 @@ export async function getAllTransactions(filters?: {
     query.type = filters.type as ITransaction["type"];
   }
   if (filters?.category) {
-    query.category = { $regex: filters.category, $options: "i" };
+    query.category = { $regex: escapeRegex(filters.category), $options: "i" };
   }
   const and: mongoose.QueryFilter<ITransaction>[] = [];
   if (filters?.categoryExact) {
@@ -49,15 +53,25 @@ export async function getAllTransactions(filters?: {
   }
   if (and.length) query.$and = and;
   if (filters?.search) {
-    query.$or = [
-      { category: { $regex: filters.search, $options: "i" } },
-      { counterparty: { $regex: filters.search, $options: "i" } },
-      { note: { $regex: filters.search, $options: "i" } },
-    ];
+    const term = { $regex: escapeRegex(filters.search), $options: "i" };
+    query.$or = [{ category: term }, { counterparty: term }, { note: term }];
   }
 
+  const { key, dir } = filters?.sort ?? DEFAULT_TRANSACTION_SORT;
+  const order = dir === "asc" ? 1 : -1;
+  // Date, then id, breaks ties so rows never jump between pages.
+  const sortBy: Record<string, 1 | -1> = { [TRANSACTION_SORTS[key]]: order };
+  if (key !== "date") sortBy.date = -1;
+  sortBy._id = -1;
+
   const [transactions, total, sums] = await Promise.all([
-    Transaction.find(query).sort({ date: -1 }).skip(skip).limit(limit).lean(),
+    Transaction.find(query)
+      // Case-insensitive, so "chai" and "Chai" sit together.
+      .collation({ locale: "en", strength: 2 })
+      .sort(sortBy)
+      .skip(skip)
+      .limit(limit)
+      .lean(),
     Transaction.countDocuments(query),
     Transaction.aggregate<{ _id: string; total: number }>([
       { $match: query },
