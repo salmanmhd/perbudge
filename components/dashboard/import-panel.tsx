@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Download, FileUp, Loader2, Pencil, Repeat, Search, Trash2, Undo2 } from "lucide-react";
+import { Check, ChevronDown, Download, FileUp, Loader2, Repeat, Search, Trash2, Undo2 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +59,13 @@ const HINT: Record<Exclude<MatchStatus, "new">, { label: string; className: stri
   moved: { label: "Added on another date", className: "text-sky-700 dark:text-sky-400" },
   duplicate: { label: "Already added", className: "text-muted-foreground" },
   excluded: { label: "Left out before", className: "text-muted-foreground" },
+};
+
+/** Sign, word and colour, so money in and out can't be confused. */
+const TYPE = {
+  expense: { label: "Expense", sign: "−", amount: "text-red-600 dark:text-red-400" },
+  income: { label: "Income", sign: "+", amount: "text-emerald-600 dark:text-emerald-400" },
+  transfer: { label: "Transfer", sign: "", amount: "text-muted-foreground" },
 };
 
 const SAMPLE_ROWS = [
@@ -182,7 +189,6 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
   const [who, setWho] = useState("");
   const [progress, setProgress] = useState<Progress>({ label: "", done: 0, total: 0, started: 0, now: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -457,10 +463,13 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
     days.at(-1)!.rows.push(i);
   }
 
-  const spent = inMonth.reduce((n, i) => {
-    const r = effective(matches[i], items[i]);
-    return r.type === "expense" && actionOf(matches[i], items[i]) === "add" ? n + r.amount : n;
-  }, 0);
+  const totalOf = (type: ImportRow["type"]) =>
+    Math.round(
+      inMonth.reduce((n, i) => {
+        const r = effective(matches[i], items[i]);
+        return r.type === type && actionOf(matches[i], items[i]) === "add" ? n + r.amount : n;
+      }, 0)
+    );
   const selected = picked(inMonth);
   const remaining = months.filter((m) => !done.includes(m));
 
@@ -517,34 +526,23 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
             onChange={(e) => change([i], () => ({ action: e.target.checked ? "add" : "skip" }))}
           />
           <div className={cn("min-w-0 flex-1", !included && "opacity-60")}>
-            {editing === i ? (
-              <Input
-                autoFocus
-                aria-label="Description"
-                defaultValue={title}
-                maxLength={120}
-                className="h-8"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                  if (e.key === "Escape") setEditing(null);
-                }}
-                onBlur={(e) => {
-                  const description = e.target.value.trim();
-                  if (description && description !== title) change([i], () => ({ edit: { description } }));
-                  setEditing(null);
-                }}
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditing(i)}
-                title="Edit description"
-                className="group flex max-w-full items-center gap-1.5 text-left text-sm font-medium"
-              >
-                <span className="truncate">{title}</span>
-                <Pencil className="h-3 w-3 shrink-0 text-muted-foreground opacity-40 group-hover:opacity-100" />
-              </button>
-            )}
+            <input
+              key={title}
+              aria-label="Description"
+              title="Click to edit"
+              defaultValue={title}
+              maxLength={120}
+              className="w-full cursor-text truncate border-0 bg-transparent p-0 text-sm font-medium outline-none"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") e.currentTarget.value = title;
+                if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+              }}
+              onBlur={(e) => {
+                const description = e.target.value.trim();
+                if (!description) e.target.value = title;
+                else if (description !== title) change([i], () => ({ edit: { description } }));
+              }}
+            />
             {named && <p className="truncate text-[11px] text-muted-foreground">{r.description}</p>}
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <Select value={optionFor(r.category)} onValueChange={(category) => change([i], () => ({ edit: { category } }))}>
@@ -567,7 +565,6 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
                 </SelectContent>
               </Select>
               {!named && r.counterparty && <span className="max-w-48 truncate">{r.counterparty}</span>}
-              {r.type !== "expense" && <span className="capitalize">{r.type}</span>}
               {r.isRecurring && (
                 <span className="inline-flex items-center gap-1 text-primary">
                   <Repeat className="h-3 w-3" /> Recurring
@@ -584,10 +581,13 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
               {action === "redate" && <span className="text-primary">Will move your entry to this date</span>}
             </div>
           </div>
-          <p className={cn("shrink-0 text-right font-mono text-sm font-semibold", !included && "opacity-60")}>
-            {r.type === "income" ? "+" : ""}
-            {formatINR(r.amount)}
-          </p>
+          <div className={cn("shrink-0 text-right", !included && "opacity-60")}>
+            <p className={cn("font-mono text-sm font-semibold", TYPE[r.type].amount)}>
+              {TYPE[r.type].sign}
+              {formatINR(r.amount)}
+            </p>
+            <p className={cn("text-[11px]", TYPE[r.type].amount)}>{TYPE[r.type].label}</p>
+          </div>
           <button
             type="button"
             aria-label={`More for ${r.description}`}
@@ -834,7 +834,9 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-xl">{monthName(month)}</h2>
             <p className="text-sm text-muted-foreground">
-              Adding <span className="font-mono">{formatINR(Math.round(spent))}</span> of spending
+              Adding{" "}
+              <span className={cn("font-mono", TYPE.expense.amount)}>{formatINR(totalOf("expense"))}</span> expense ·{" "}
+              <span className={cn("font-mono", TYPE.income.amount)}>{formatINR(totalOf("income"))}</span> income
             </p>
           </div>
 
