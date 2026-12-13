@@ -189,8 +189,13 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
-  /** Offered after a title is edited: the other rows that had the old title. */
-  const [rename, setRename] = useState<{ row: number; from: string; to: string; others: number[] } | null>(null);
+  /** Offered after a title or category change: the other rows with that title. */
+  const [offer, setOffer] = useState<{
+    row: number;
+    title: string;
+    others: number[];
+    edit: Pick<RowEdit, "description" | "category">;
+  } | null>(null);
   const [who, setWho] = useState("");
   const [progress, setProgress] = useState<Progress>({ label: "", done: 0, total: 0, started: 0, now: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -211,7 +216,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
     setDraft(saved.draft);
     setItems(saved.items);
     setMatches(matched);
-    setRename(null);
+    setOffer(null);
     setMonth(preferred && months.includes(preferred) ? preferred : (months.find((m) => !saved.draft.done.includes(m)) ?? months[0]));
     setStage("review");
   };
@@ -505,11 +510,15 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
 
   const titleOf = (i: number) => displayTitle(fileRows[i].description, fileRows[i].counterparty);
 
-  const editTitle = (i: number, to: string) => {
-    const from = titleOf(i);
-    const others = toImport.filter((j) => j !== i && titleKey(titleOf(j)) === titleKey(from) && titleOf(j) !== to);
-    change([i], () => ({ edit: { description: to } }));
-    setRename(others.length ? { row: i, from, to, others } : null);
+  /** Changes one row, then offers the same change to the rows named like it. */
+  const editRow = (i: number, edit: Pick<RowEdit, "description" | "category">) => {
+    // Changing this row again (say a rename, then its category) adds to the same offer.
+    const earlier = offer?.row === i ? offer : null;
+    const title = earlier?.title ?? titleOf(i);
+    const others =
+      earlier?.others ?? toImport.filter((j) => j !== i && titleKey(titleOf(j)) === titleKey(title));
+    change([i], () => ({ edit }));
+    setOffer(others.length ? { row: i, title, others, edit: { ...earlier?.edit, ...edit } } : null);
   };
 
   const row = (i: number) => {
@@ -552,12 +561,12 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
               onBlur={(e) => {
                 const description = e.target.value.trim();
                 if (!description) e.target.value = title;
-                else if (description !== title) editTitle(i, description);
+                else if (description !== title) editRow(i, { description });
               }}
             />
             {named && <p className="truncate text-[11px] text-muted-foreground">{r.description}</p>}
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <Select value={optionFor(r.category)} onValueChange={(category) => change([i], () => ({ edit: { category } }))}>
+              <Select value={optionFor(r.category)} onValueChange={(category) => editRow(i, { category })}>
                 <SelectTrigger
                   size="sm"
                   aria-label={`Category for ${r.description}`}
@@ -611,22 +620,24 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
           </button>
         </div>
 
-        {rename?.row === i && (
+        {offer?.row === i && (
           <div role="status" className="mt-1.5 ml-6 flex flex-wrap items-center gap-2 rounded-2xl bg-primary/10 px-3 py-2 text-xs">
             <span className="min-w-0 break-words">
-              {count(rename.others.length)} more {rename.others.length === 1 ? "row was" : "rows were"} called “{rename.from}”.
+              {count(offer.others.length)} more {offer.others.length === 1 ? "row is" : "rows are"} “{offer.title}”. Give{" "}
+              {offer.others.length === 1 ? "it" : "them"} the same
+              {offer.edit.description && offer.edit.category ? " name and category" : offer.edit.category ? " category" : " name"}?
             </span>
             <Button
               size="sm"
               className="h-7"
               onClick={() => {
-                change(rename.others, () => ({ edit: { description: rename.to } }));
-                setRename(null);
+                change(offer.others, () => ({ edit: offer.edit }));
+                setOffer(null);
               }}
             >
-              Rename all
+              Apply to all
             </Button>
-            <Button size="sm" variant="ghost" className="h-7" onClick={() => setRename(null)}>
+            <Button size="sm" variant="ghost" className="h-7" onClick={() => setOffer(null)}>
               Only this one
             </Button>
           </div>
@@ -797,7 +808,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
                   setSearch("");
                   setPage(0);
                   setOpen(null);
-                  setRename(null);
+                  setOffer(null);
                   setNotice(null);
                 }}
                 className={cn(
