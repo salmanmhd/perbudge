@@ -27,7 +27,7 @@ const OVERVIEW =
   "250 biryani\n" +
   "+5000 salary\n\n" +
   "Quick commands:\n" +
-  "/today · /month · /budget · /emi · /owed · /ask\n\n" +
+  "/today · /month · /budget · /emi · /owed · /ask · /account\n\n" +
   "Pick a topic for everything else";
 
 const TOPIC_TEXT: Record<Topic, string> = {
@@ -97,6 +97,7 @@ const TOPIC_TEXT: Record<Topic, string> = {
   tips:
     "Tips\n\n" +
     "• Type / to see the command menu\n" +
+    "• /account: see which account this chat is connected to, or disconnect\n" +
     "• Keep descriptions short and consistent (milk, petrol) so search and auto-categories work well\n" +
     "• Logged the wrong amount? Tap ↩️ Undo and send it again\n" +
     "• Everything you log here shows up instantly on the website\n" +

@@ -22,6 +22,7 @@ import {
 } from "@/lib/telegram-categories";
 import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
 import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
+import { handleAccountCallback, handleAccountCommand } from "@/lib/telegram-account";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
   sendTelegramMessage,
@@ -257,6 +258,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      if (await handleAccountCallback(user, chatId, messageId, callbackQueryId, data)) {
+        return NextResponse.json({ ok: true });
+      }
+
       if (data.startsWith("cm:")) {
         await handleCategoryCallback(user, chatId, messageId, callbackQueryId, data);
         return NextResponse.json({ ok: true });
@@ -468,6 +473,10 @@ export async function POST(req: NextRequest) {
     // Flow B: Utility Commands (/help, /today, /last, /analysis, /month)
     // -------------------------------------------------------------------------
     const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, "");
+
+    if (await handleAccountCommand(user, chatId, command)) {
+      return NextResponse.json({ ok: true });
+    }
 
     if (await handleFeatureCommand(user, chatId, command, text)) {
       return NextResponse.json({ ok: true });
