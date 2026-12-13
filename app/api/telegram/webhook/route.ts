@@ -23,6 +23,7 @@ import {
 import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
 import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
 import { handleAccountCallback, handleAccountCommand } from "@/lib/telegram-account";
+import { handleReportCommand } from "@/lib/telegram-report";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
   sendTelegramMessage,
@@ -475,6 +476,11 @@ export async function POST(req: NextRequest) {
     const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, "");
 
     if (await handleAccountCommand(user, chatId, command)) {
+      return NextResponse.json({ ok: true });
+    }
+
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+    if (await handleReportCommand(user, chatId, command, appUrl)) {
       return NextResponse.json({ ok: true });
     }
 

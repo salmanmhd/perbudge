@@ -51,6 +51,64 @@ export async function sendTelegramMessage(
   return await res.json();
 }
 
+export interface TelegramResult {
+  ok: boolean;
+  description?: string;
+}
+
+/** Uploads a file (photo or document) as multipart form data. */
+async function sendTelegramUpload(
+  method: "sendPhoto" | "sendDocument",
+  chatId: number | string,
+  field: "photo" | "document",
+  file: Blob,
+  filename: string,
+  options?: { caption?: string; reply_markup?: InlineKeyboardMarkup }
+): Promise<TelegramResult> {
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set(field, file, filename);
+  if (options?.caption) form.set("caption", options.caption);
+  if (options?.reply_markup) form.set("reply_markup", JSON.stringify(options.reply_markup));
+  const res = await fetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/${method}`, {
+    method: "POST",
+    body: form,
+  });
+  return await res.json();
+}
+
+export function sendTelegramPhoto(
+  chatId: number | string,
+  png: ArrayBuffer,
+  options?: { caption?: string; reply_markup?: InlineKeyboardMarkup }
+) {
+  return sendTelegramUpload("sendPhoto", chatId, "photo", new Blob([png], { type: "image/png" }), "report.png", options);
+}
+
+export function sendTelegramDocument(
+  chatId: number | string,
+  content: string,
+  filename: string,
+  type: string,
+  options?: { caption?: string; reply_markup?: InlineKeyboardMarkup }
+) {
+  return sendTelegramUpload("sendDocument", chatId, "document", new Blob([content], { type }), filename, options);
+}
+
+/** A formatted message with headings and tables (Bot API 10.1+). */
+export async function sendTelegramRichMessage(
+  chatId: number | string,
+  html: string,
+  options?: { reply_markup?: InlineKeyboardMarkup }
+): Promise<TelegramResult> {
+  const res = await fetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/sendRichMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, rich_message: { html }, reply_markup: options?.reply_markup }),
+  });
+  return await res.json();
+}
+
 /**
  * Edits an existing Telegram message in place.
  */
@@ -132,6 +190,7 @@ export const BOT_COMMANDS = [
   { command: "today", description: "Today's spending" },
   { command: "last", description: "Last 5 expenses" },
   { command: "month", description: "This month's total" },
+  { command: "report", description: "Weekly report: image, rich message and file" },
   { command: "analysis", description: "Monthly breakdown with a note from Munshi" },
   { command: "insights", description: "Spending insights (/insights off to mute daily)" },
   { command: "budget", description: "Safe-to-spend & category limits" },
