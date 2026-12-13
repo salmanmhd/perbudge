@@ -18,6 +18,8 @@ export interface ILedger extends Document {
   date: Date;
   dueDate?: Date;
   status: LedgerStatus;
+  /** Set when a bulk upload created this entry. */
+  importBatchId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,6 +36,7 @@ const LedgerSchema = new Schema<ILedger>(
     date: { type: Date, required: true, default: Date.now },
     dueDate: { type: Date },
     status: { type: String, enum: ["open", "settled"], default: "open" },
+    importBatchId: { type: Schema.Types.ObjectId },
   },
   { timestamps: true }
 );

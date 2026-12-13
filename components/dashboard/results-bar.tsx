@@ -13,17 +13,19 @@ export function ResultsBar({
   expense,
   search,
   category,
+  upload,
 }: {
   count: number;
   income: number;
   expense: number;
   search?: string;
   category?: string;
+  upload?: boolean;
 }) {
   const nav = usePendingNav();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  if (!search && !category) return null;
+  if (!search && !category && !upload) return null;
 
   const clear = (key: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -38,6 +40,7 @@ export function ResultsBar({
         {search && (
           <Chip label={`“${search}”`} onClear={() => clear("search")} />
         )}
+        {upload && <Chip label="One upload" onClear={() => clear("batch")} />}
         {category && <Chip label={category} onClear={() => clear(CATEGORY_PARAM)} />}
         <span className="text-muted-foreground">
           {count} {count === 1 ? "transaction" : "transactions"}

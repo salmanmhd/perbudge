@@ -1,7 +1,7 @@
 "use server";
 
 import { ensureUserInDb } from "./dashboard-data";
-import type mongoose from "mongoose";
+import mongoose from "mongoose";
 import Transaction, { type ITransaction } from "@/lib/models/transaction";
 import { hiddenRegexes } from "@/lib/hidden-categories";
 import { DEFAULT_TRANSACTION_SORT, TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
@@ -22,6 +22,8 @@ export async function getAllTransactions(filters?: {
   from?: Date;
   to?: Date;
   sort?: TransactionSort;
+  /** Only what one bulk upload added. */
+  batch?: string;
 }) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { transactions: [], total: 0, totals: { income: 0, expense: 0 } };
@@ -31,6 +33,11 @@ export async function getAllTransactions(filters?: {
   const skip = (page - 1) * limit;
 
   const query: mongoose.QueryFilter<ITransaction> = { userId: userObjectId };
+
+  if (filters?.batch && mongoose.Types.ObjectId.isValid(filters.batch)) {
+    // Cast here: the same query feeds aggregate(), which doesn't cast.
+    query.importBatchId = new mongoose.Types.ObjectId(filters.batch);
+  }
 
   if (filters?.type && filters.type !== "all") {
     query.type = filters.type as ITransaction["type"];

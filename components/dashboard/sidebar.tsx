@@ -10,6 +10,7 @@ import {
   PlusCircle,
   List,
   Settings,
+  FileUp,
   MessageSquare,
   Moon,
   Sun,
@@ -117,6 +118,7 @@ export function DashboardNavigation() {
         </nav>
 
         <div className="flex w-16 shrink-0 flex-col gap-1 px-2.5 py-2.5 group-focus-within:w-60 group-hover:w-60">
+          {renderLink({ href: "/dashboard/import", label: "Import", icon: FileUp })}
           {renderLink({
             href: "/dashboard/settings",
             label: "Settings",
@@ -155,7 +157,7 @@ export function DashboardNavigation() {
       <div className="hidden w-[76px] shrink-0 md:block" />
 
       {/* ── Desktop floating Add button (A or N also opens it) ── */}
-      <div className={`fixed right-6 bottom-6 z-40 hidden ${pathname === "/dashboard/ask-ai" ? "" : "md:block"}`}>
+      <div className={`fixed right-6 bottom-6 z-40 hidden ${["/dashboard/ask-ai", "/dashboard/import"].includes(pathname) ? "" : "md:block"}`}>
         <QuickAddDrawer triggerShortcut>
           <button
             aria-label="Add transaction"
@@ -214,6 +216,7 @@ export function DashboardNavigation() {
             {[
               ...MONEY,
               ...AI,
+              { href: "/dashboard/import", label: "Import", icon: FileUp },
               {
                 href: "/dashboard/settings",
                 label: "Settings",

@@ -12,7 +12,7 @@ import { PeriodPicker } from "@/components/dashboard/period-picker";
 import { SummaryView } from "@/components/dashboard/summary-view";
 import { AiMonthSummary } from "@/components/dashboard/ai-month-summary";
 import { Button } from "@/components/ui/button";
-import { List, PlusCircle } from "lucide-react";
+import { FileUp, List, PlusCircle } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { formatINR } from "@/lib/finance";
 import { PendingNavProvider } from "@/components/dashboard/pending-nav";
@@ -30,6 +30,7 @@ interface PageProps {
     cat?: string;
     sort?: string;
     dir?: string;
+    batch?: string;
   }>;
 }
 
@@ -79,6 +80,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       page: params.page ? Math.max(1, Number(params.page) || 1) : 1,
       limit: 25,
       sort,
+      batch: params.batch,
     }),
     showAi ? getMyMonthlySummary(month) : Promise.resolve(null),
   ]);
@@ -101,6 +103,12 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
         }
         subtitle="With a summary for any month or date range."
       >
+        <Button asChild variant="outline" className="h-10 gap-2 rounded-full px-5">
+          <Link href="/dashboard/import">
+            <FileUp className="h-4 w-4" />
+            Import
+          </Link>
+        </Button>
         <Link href="/dashboard/add">
           <Button className="h-10 gap-2 rounded-full px-5">
             <PlusCircle className="h-4 w-4" />
@@ -134,6 +142,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
             expense={data.totals.expense}
             search={params.search}
             category={params.cat}
+            upload={Boolean(params.batch)}
           />
         </Suspense>
         <TransactionTable

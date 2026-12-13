@@ -2,33 +2,91 @@
 
 import { revalidatePath } from "next/cache";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
-import { commitImport, ImportError, previewImport } from "@/lib/data/bulk-import";
+import * as bulk from "@/lib/data/bulk-import";
 import { restoreBackup } from "@/lib/data/backup";
+import { parseDate } from "@/lib/data/import-rows";
 
 /** Matches the server action body limit in next.config.ts, with headroom. */
 const MAX_CHARS = 4_000_000;
 
-async function withFile<T>(csv: string, work: (userId: NonNullable<Awaited<ReturnType<typeof ensureUserInDb>>>) => Promise<T>) {
+type UserId = NonNullable<Awaited<ReturnType<typeof ensureUserInDb>>>;
+
+async function withUser<T>(work: (userId: UserId) => Promise<T>) {
   try {
     const userId = await ensureUserInDb();
     if (!userId) return { success: false as const, error: "Please sign in again." };
-    if (typeof csv !== "string" || csv.length > MAX_CHARS) {
-      return { success: false as const, error: "The file is too large (4 MB at most)." };
-    }
     return { success: true as const, data: await work(userId) };
   } catch (error) {
-    if (error instanceof ImportError) return { success: false as const, error: error.message };
+    if (error instanceof bulk.ImportError) return { success: false as const, error: error.message };
     console.error("Data import error:", error);
-    return { success: false as const, error: "Could not process that file. Please try again." };
+    return { success: false as const, error: "Something went wrong. Please try again." };
   }
 }
 
-export async function previewBulkUpload(csv: string) {
-  return withFile(csv, (userId) => previewImport(userId, csv));
+const withFile = <T>(csv: string, work: (userId: UserId) => Promise<T>) =>
+  withUser(async (userId) => {
+    if (typeof csv !== "string" || csv.length > MAX_CHARS) {
+      throw new bulk.ImportError("The file is too large (4 MB at most).");
+    }
+    return work(userId);
+  });
+
+function checkSize(list: unknown[]) {
+  if (!Array.isArray(list) || list.length > bulk.MAX_BATCH) throw new bulk.ImportError("Too many rows in one request.");
 }
 
-export async function runBulkUpload(csv: string, lines: number[]) {
-  const result = await withFile(csv, (userId) => commitImport(userId, csv, lines.map(Number)));
+export async function getImportContext(
+  from: string,
+  to: string,
+  cursor?: NonNullable<bulk.ContextPage["next"]>
+) {
+  return withUser((userId) => {
+    const a = parseDate(String(from));
+    const b = parseDate(String(to));
+    if (!a || !b) throw new bulk.ImportError("Invalid dates in the file.");
+    return bulk.importContext(userId, a, b, cursor);
+  });
+}
+
+export async function startImport(fileName: string) {
+  return withUser((userId) => bulk.startBatch(userId, String(fileName)));
+}
+
+export async function importRows(batchId: string, items: bulk.RowItem[]) {
+  return withUser((userId) => {
+    checkSize(items);
+    return bulk.addRows(userId, String(batchId), items);
+  });
+}
+
+export async function importExcluded(batchId: string, keys: string[]) {
+  return withUser((userId) => {
+    checkSize(keys);
+    return bulk.excludeRows(userId, String(batchId), keys);
+  });
+}
+
+export async function importOwed(batchId: string, name: string, items: bulk.RowItem[]) {
+  return withUser((userId) => {
+    checkSize(items);
+    return bulk.addOwed(userId, String(batchId), String(name), items);
+  });
+}
+
+export async function importRedate(batchId: string, changes: { id: string; date: string; key: string }[]) {
+  return withUser((userId) => {
+    checkSize(changes);
+    return bulk.redateEntries(userId, String(batchId), changes);
+  });
+}
+
+/** Called once after the last batch, so pages refresh only then. */
+export async function finishImport() {
+  revalidatePath("/dashboard", "layout");
+}
+
+export async function undoImport(batchId: string) {
+  const result = await withUser((userId) => bulk.undoBatch(userId, String(batchId)));
   if (result.success) revalidatePath("/dashboard", "layout");
   return result;
 }

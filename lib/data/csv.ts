@@ -61,6 +61,14 @@ export function parseCsv(input: string): { header: string[]; rows: CsvRow[] } {
   }
   if (field !== "" || cells.length) endRecord();
 
+  return recordsToRows(records);
+}
+
+/** The first record is the header; the rest become rows keyed by it. */
+export function recordsToRows(records: { line: number; cells: string[] }[]): {
+  header: string[];
+  rows: CsvRow[];
+} {
   if (!records.length) return { header: [], rows: [] };
   const header = records[0].cells.map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
   const rows = records.slice(1).map(({ line, cells }) => ({

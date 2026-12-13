@@ -17,6 +17,8 @@ export interface ITransaction extends Document {
   isRecurring: boolean;
   /** Set by bulk upload; unique per user so a file can't be imported twice. */
   importKey?: string;
+  /** The upload that added this record, so the whole upload can be undone. */
+  importBatchId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -35,6 +37,7 @@ const TransactionSchema = new Schema<ITransaction>(
     date: { type: Date, required: true, default: Date.now },
     isRecurring: { type: Boolean, default: false },
     importKey: { type: String },
+    importBatchId: { type: Schema.Types.ObjectId },
   },
   { timestamps: true }
 );
@@ -46,6 +49,8 @@ TransactionSchema.index(
   { userId: 1, importKey: 1 },
   { unique: true, partialFilterExpression: { importKey: { $type: "string" } } }
 );
+
+TransactionSchema.index({ userId: 1, importBatchId: 1 }, { sparse: true });
 
 const Transaction = (models.Transaction as mongoose.Model<ITransaction> | undefined) ?? mongoose.model<ITransaction>("Transaction", TransactionSchema);
 
