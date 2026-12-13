@@ -1,49 +1,78 @@
 import { getFinancialPosition } from "@/lib/actions/insights";
 import { getSpendingInsights } from "@/lib/actions/spending-insights";
+import {
+  getCategoryComparison,
+  getDailySpendingChart,
+  getOverviewTrends,
+  getUserBudget,
+} from "@/lib/actions/dashboard-data";
 import { SpendingInsights } from "@/components/dashboard/spending-insights";
 import { InsightsOverview } from "@/components/dashboard/insights-overview";
 import { FinancialHealth } from "@/components/dashboard/financial-health";
+import { VitalGauges } from "@/components/dashboard/vital-gauges";
+import { CategoryComparison } from "@/components/dashboard/category-comparison";
+import { SpendingTrend } from "@/components/dashboard/spending-trend";
+import { SectionTabs } from "@/components/dashboard/section-tabs";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { formatINR } from "@/lib/finance";
 import { TrendingUp } from "lucide-react";
 
 export default async function InsightsPage() {
-  const [position, spendingInsights] = await Promise.all([
+  const [position, spendingInsights, trends, daily, budget, categories] = await Promise.all([
     getFinancialPosition(),
     getSpendingInsights(),
+    getOverviewTrends(),
+    getDailySpendingChart(),
+    getUserBudget(),
+    getCategoryComparison(),
   ]);
 
+  // One plain sentence about the most pressing thing this month.
+  const overspent = position ? Math.round(position.monthExpense - position.monthIncome) : 0;
+  const urgent = position?.vitals.find((v) => v.tone === "urgent");
+  const headline = !position?.hasData
+    ? "Your money, read plainly"
+    : overspent > 0
+      ? `You've spent ${formatINR(overspent)} more than you earned this month`
+      : urgent
+        ? `${urgent.label} needs your attention`
+        : "You're on track this month";
+
   return (
-    <div className="flex flex-col gap-6 p-4 pt-6 md:p-8 max-w-[900px] mx-auto w-full">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
-          <TrendingUp className="w-5 h-5 text-primary" />
-        </div>
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Insights</h1>
-          <p className="text-sm text-muted-foreground">
-            Your real financial position, read plainly.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-[880px] space-y-4 p-4 pt-6 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+      <PageHeader icon={TrendingUp} eyebrow="Insights" title={headline} />
 
       {position && position.hasData ? (
-        <>
-          {/* Computed position + vitals — grounded, not guesswork */}
-          <InsightsOverview position={position} />
-
-          {/* Rule-based observations from transaction history */}
-          <SpendingInsights insights={spendingInsights} />
-
-          {/* AI findings — prioritised problems, risks, and wins */}
-          <div className="pt-2">
-            <FinancialHealth />
-          </div>
-        </>
+        <SectionTabs
+          tabs={[
+            {
+              label: "To do",
+              content: (
+                <>
+                  <VitalGauges vitals={position.vitals} />
+                  <FinancialHealth />
+                </>
+              ),
+            },
+            {
+              label: "Spending",
+              content: (
+                <>
+                  <CategoryComparison rows={categories} />
+                  <SpendingTrend trends={trends} daily={daily} budget={budget} />
+                  <SpendingInsights insights={spendingInsights} limit={3} />
+                </>
+              ),
+            },
+            { label: "Dues", content: <InsightsOverview position={position} /> },
+          ]}
+        />
       ) : (
-        <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
+        <div className="translucent-surface p-10 text-center">
           <p className="font-medium">Nothing to analyse yet</p>
-          <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
             Log a few transactions and set your income on the Budget page. Your
-            position, vitals, and AI insights will appear here.
+            position and AI suggestions will appear here.
           </p>
         </div>
       )}

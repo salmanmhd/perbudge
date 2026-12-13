@@ -14,7 +14,7 @@ export default async function LoansPage() {
       .map((l) => ({ name: l.name, emiAmount: l.emiAmount, remainingEmis: l.remainingEmis }))
   );
   return (
-    <div className="p-4 pt-6 md:p-8 max-w-[900px] mx-auto w-full">
+    <div className="app-page">
       <LoansPanel loans={loans} monthlyTotal={monthlyTotal} trajectory={trajectory} />
     </div>
   );

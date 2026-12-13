@@ -25,6 +25,9 @@ import {
   Pencil,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/dashboard/page-header";
+import { StatTile } from "@/components/dashboard/stat-tile";
+
 export function LoansPanel({
   loans,
   monthlyTotal,
@@ -40,34 +43,35 @@ export function LoansPanel({
   const totalOutstanding = active.reduce((s, l) => s + l.outstanding, 0);
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            EMIs &amp; Loans
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Every obligation in one place, with progress and due dates.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        icon={Landmark}
+        eyebrow="EMIs & loans"
+        title={
+          active.length === 0
+            ? "No loans running"
+            : trajectory.debtFreeLabel
+              ? `You'll be debt-free by ${trajectory.debtFreeLabel}`
+              : `${formatINR(totalOutstanding)} still to repay`
+        }
+        subtitle="Every obligation in one place, with progress and due dates."
+      >
         <AddLoanButton onDone={() => router.refresh()} />
-      </div>
+      </PageHeader>
 
-      {/* Summary strip */}
       {active.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          <Stat label="Monthly EMI outflow" value={formatINR(monthlyTotal)} accent />
-          <Stat label="Total outstanding" value={formatINR(totalOutstanding)} />
-          <Stat
-            label="Active loans"
-            value={String(active.length)}
-            className="col-span-2 md:col-span-1"
-          />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+          <StatTile hero icon={CalendarClock} label="Monthly EMIs" value={formatINR(monthlyTotal)} />
+          <StatTile icon={Landmark} label="Still to repay" value={formatINR(totalOutstanding)} />
+          <StatTile className="col-span-2 md:col-span-1" icon={Check} label="Active loans" value={active.length} />
         </div>
       )}
 
+      {/* Payoff trajectory — how the debt melts month by month */}
+      {active.length > 0 && <LoanTrajectoryChart trajectory={trajectory} />}
+
       {loans.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
+        <div className="translucent-surface p-10 text-center">
           <Landmark className="h-9 w-9 mx-auto text-muted-foreground/40" />
           <p className="mt-3 font-medium">No loans or EMIs tracked</p>
           <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
@@ -76,15 +80,13 @@ export function LoansPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-4 lg:grid-cols-2">
           {active.map((l) => (
             <LoanCard key={l._id} loan={l} onDone={() => router.refresh()} />
           ))}
         </div>
       )}
 
-      {/* Payoff trajectory — how the debt melts month by month */}
-      {active.length > 0 && <LoanTrajectoryChart trajectory={trajectory} />}
 
       {/* Completed loans — kept at the very bottom, faded */}
       {closed.length > 0 && (
@@ -99,37 +101,6 @@ export function LoansPanel({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  accent,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border border-border/60 p-4 ${
-        accent ? "bg-primary/5" : "bg-muted/30"
-      } ${className}`}
-    >
-      <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
-        {label}
-      </p>
-      <p
-        className={`mt-1 text-xl font-bold font-mono tracking-tight ${
-          accent ? "text-primary" : ""
-        }`}
-      >
-        {value}
-      </p>
     </div>
   );
 }
@@ -149,7 +120,7 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
   })();
 
   return (
-    <div className="group rounded-2xl border border-border/60 bg-background p-5">
+    <div className="group translucent-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -176,7 +147,7 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
 
       {/* Progress */}
       <div className="mt-4 space-y-1.5">
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
+        <div className="h-2.5 rounded-full bg-muted overflow-hidden">
           <div
             className="h-full rounded-full bg-primary transition-all"
             style={{ width: `${loan.progressPct}%` }}
@@ -271,7 +242,7 @@ function AddLoanButton({ onDone }: { onDone: () => void }) {
       title="Add loan / EMI"
       description="Home, car, gadget, or personal loan."
       trigger={
-        <Button size="lg" className="rounded-xl gap-2 shrink-0">
+        <Button size="lg" className="h-10 rounded-full px-5 gap-2 shrink-0">
           <Plus className="h-4 w-4" /> Add
         </Button>
       }

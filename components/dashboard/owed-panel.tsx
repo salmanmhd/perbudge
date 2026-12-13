@@ -27,6 +27,9 @@ import {
   Check,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/dashboard/page-header";
+import { StatTile } from "@/components/dashboard/stat-tile";
+
 export function OwedPanel({
   personal,
   client,
@@ -37,49 +40,33 @@ export function OwedPanel({
   const router = useRouter();
   const [tab, setTab] = useState<LedgerKind>("personal");
   const data = tab === "personal" ? personal : client;
+  const net = data.totalReceivable - data.totalPayable;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            Money Owed
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Friends, family, and client dues — who owes whom, settled cleanly.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        icon={Users}
+        eyebrow="Money owed"
+        title={
+          net === 0
+            ? "All square"
+            : net > 0
+              ? `You're owed ${formatINR(net)} more than you owe`
+              : `You owe ${formatINR(-net)} more than you're owed`
+        }
+        subtitle="Friends, family, and client dues: who owes whom, settled cleanly."
+      >
         <AddOwedButton kind={tab} onDone={() => router.refresh()} />
-      </div>
+      </PageHeader>
 
       {/* Net position */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-500">
-            <ArrowDownLeft className="h-4 w-4" />
-            <span className="text-xs font-medium uppercase tracking-wider">
-              You&apos;ll receive
-            </span>
-          </div>
-          <p className="mt-1 text-xl font-bold font-mono text-emerald-600 dark:text-emerald-500">
-            {formatINR(data.totalReceivable)}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-4">
-          <div className="flex items-center gap-1.5 text-destructive">
-            <ArrowUpRight className="h-4 w-4" />
-            <span className="text-xs font-medium uppercase tracking-wider">
-              You owe
-            </span>
-          </div>
-          <p className="mt-1 text-xl font-bold font-mono text-destructive">
-            {formatINR(data.totalPayable)}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:gap-4">
+        <StatTile hero icon={ArrowDownLeft} label="You'll receive" value={formatINR(data.totalReceivable)} />
+        <StatTile icon={ArrowUpRight} label="You owe" value={formatINR(data.totalPayable)} tone={data.totalPayable > 0 ? "bad" : undefined} />
       </div>
 
       {/* Tabs */}
-      <div className="flex rounded-xl bg-muted p-1 gap-1 max-w-xs">
+      <div className="flex rounded-full bg-muted p-1 gap-1 max-w-xs">
         {(
           [
             { k: "personal" as const, label: "Friends & Family", icon: Users },
@@ -89,9 +76,9 @@ export function OwedPanel({
           <button
             key={t.k}
             onClick={() => setTab(t.k)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-full text-sm font-medium transition-all ${
               tab === t.k
-                ? "bg-background shadow-sm text-foreground"
+                ? "bg-card shadow-sm text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -102,7 +89,7 @@ export function OwedPanel({
 
       {/* List */}
       {data.entries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
+        <div className="translucent-surface p-10 text-center">
           {tab === "personal" ? (
             <Users className="h-9 w-9 mx-auto text-muted-foreground/40" />
           ) : (
@@ -118,7 +105,7 @@ export function OwedPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="grid gap-3 lg:grid-cols-2">
           {data.entries.map((e) => (
             <OwedRow key={e._id} entry={e} onDone={() => router.refresh()} />
           ))}
@@ -136,12 +123,10 @@ function OwedRow({ entry, onDone }: { entry: LedgerView; onDone: () => void }) {
 
   return (
     <div
-      className={`group flex items-center gap-3 rounded-2xl border p-4 transition-colors ${
-        settled ? "border-border/40 opacity-60" : "border-border/60"
-      }`}
+      className={`group flex items-center gap-3 translucent-surface p-4 ${settled ? "opacity-60" : ""}`}
     >
       <div
-        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
           receivable
             ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-500"
             : "bg-destructive/15 text-destructive"
@@ -264,7 +249,7 @@ function AddOwedButton({
           : "Money you lent or borrowed."
       }
       trigger={
-        <Button size="lg" className="rounded-xl gap-2 shrink-0">
+        <Button size="lg" className="h-10 rounded-full px-5 gap-2 shrink-0">
           <Plus className="h-4 w-4" /> Add
         </Button>
       }

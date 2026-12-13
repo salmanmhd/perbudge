@@ -3,51 +3,27 @@
 import { useState, useEffect, useCallback } from "react";
 import { analyzeFinances } from "@/app/actions/chat";
 import type { Finding } from "@/lib/ai/findings";
-import {
-  AlertTriangle,
-  Eye,
-  CheckCircle2,
-  RefreshCw,
-  Stethoscope,
-} from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const SEVERITY = {
-  urgent: {
-    icon: AlertTriangle,
-    ring: "border-destructive/30",
-    bg: "bg-destructive/5",
-    chip: "bg-destructive/15 text-destructive",
-    label: "Urgent",
-  },
-  watch: {
-    icon: Eye,
-    ring: "border-amber-500/30",
-    bg: "bg-amber-500/5",
-    chip: "bg-amber-500/15 text-amber-600 dark:text-amber-500",
-    label: "Watch",
-  },
-  good: {
-    icon: CheckCircle2,
-    ring: "border-emerald-500/30",
-    bg: "bg-emerald-500/5",
-    chip: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-500",
-    label: "Good",
-  },
-} as const;
-
+const DOT = { urgent: "bg-destructive", watch: "bg-amber-500", good: "bg-emerald-500" } as const;
 const ORDER = { urgent: 0, watch: 1, good: 2 };
+const FIRST = 3;
 
+/** The AI's findings as a short to-do list: titles only, details on demand. */
 export function FinancialHealth() {
   const [issues, setIssues] = useState<Finding[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Which finding is open; the most pressing one starts open.
+  const [open, setOpen] = useState<number | null>(0);
+  const [showAll, setShowAll] = useState(false);
 
   // Applies a result; only ever called from a promise callback.
   const apply = useCallback((res: Awaited<ReturnType<typeof analyzeFinances>>) => {
     if (res.success) {
-      setIssues(
-        [...res.issues].sort((a, b) => ORDER[a.level] - ORDER[b.level])
-      );
+      setIssues([...res.issues].sort((a, b) => ORDER[a.level] - ORDER[b.level]));
+      setOpen(0);
     } else {
       setError(res.error || "Analysis failed.");
     }
@@ -71,17 +47,18 @@ export function FinancialHealth() {
     };
   }, [apply]);
 
+  const shown = showAll ? (issues ?? []) : (issues ?? []).slice(0, FIRST);
+  const hidden = (issues?.length ?? 0) - shown.length;
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Stethoscope className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold">Financial health check</h2>
-        </div>
+    <section className="translucent-surface p-2">
+      <div className="flex items-center justify-between gap-3 px-3 pt-2 pb-1">
+        <h2 className="text-base font-medium">What to do</h2>
         <button
+          type="button"
           onClick={run}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Analysing…" : "Re-run"}
@@ -89,72 +66,58 @@ export function FinancialHealth() {
       </div>
 
       {loading && (
-        <div className="space-y-3">
+        <div className="space-y-2 p-3">
           {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-border/50 p-5 animate-pulse"
-            >
-              <div className="h-4 w-40 bg-muted rounded" />
-              <div className="mt-3 h-3 w-full bg-muted/70 rounded" />
-              <div className="mt-2 h-3 w-2/3 bg-muted/70 rounded" />
-            </div>
+            <div key={i} className="h-10 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       )}
 
-      {!loading && error && (
-        <div className="rounded-2xl border border-border/60 p-6 text-center text-sm text-muted-foreground">
-          {error}
-        </div>
+      {!loading && error && <p className="p-4 text-sm text-muted-foreground">{error}</p>}
+
+      {!loading && !error && issues?.length === 0 && (
+        <p className="p-4 text-sm text-muted-foreground">
+          Not enough to analyse yet. Log some transactions and set your income on the Budget page.
+        </p>
       )}
 
-      {!loading && issues && issues.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-border/60 p-8 text-center">
-          <p className="text-sm font-medium">Not enough data to analyse yet</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Log some transactions and set your income on the Budget page.
-          </p>
-        </div>
-      )}
-
-      {!loading && issues && issues.length > 0 && (
-        <div className="space-y-3">
-          {issues.map((issue, i) => {
-            const s = SEVERITY[issue.level] || SEVERITY.watch;
-            const Icon = s.icon;
-            return (
-              <div
-                key={i}
-                className={`rounded-2xl border ${s.ring} ${s.bg} p-5`}
+      {!loading && !error && (
+        <ul>
+          {shown.map((issue, i) => (
+            <li key={i} className={cn("rounded-2xl", open === i && "bg-muted/70")}>
+              <button
+                type="button"
+                aria-expanded={open === i}
+                onClick={() => setOpen(open === i ? null : i)}
+                className="flex w-full items-center gap-3 px-3 py-3 text-left"
               >
-                <div className="flex items-start gap-3">
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${s.chip}`}>
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold">{issue.title}</h3>
-                      <span
-                        className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${s.chip}`}
-                      >
-                        {s.label}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-sm text-foreground/85 leading-relaxed">
-                      {issue.detail}
-                    </p>
-                    <p className="mt-2 text-sm">
-                      <span className="font-medium text-primary">Do this: </span>
-                      <span className="text-foreground/85">{issue.action}</span>
-                    </p>
-                  </div>
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[issue.level] ?? DOT.watch}`} />
+                <span className="min-w-0 flex-1 text-sm font-medium">{issue.title}</span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open === i && "rotate-180")} />
+              </button>
+              {open === i && (
+                <div className="space-y-2 pr-4 pb-4 pl-8.5 text-sm leading-relaxed">
+                  <p className="text-muted-foreground">{issue.detail}</p>
+                  <p>
+                    <span className="font-medium text-primary">Do this: </span>
+                    {issue.action}
+                  </p>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+
+      {!loading && !error && (issues?.length ?? 0) > FIRST && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="w-full rounded-2xl py-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+        >
+          {showAll ? "Show less" : `Show ${hidden} more`}
+        </button>
+      )}
+    </section>
   );
 }

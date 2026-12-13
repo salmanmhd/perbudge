@@ -24,6 +24,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/dashboard/page-header";
+import { StatTile } from "@/components/dashboard/stat-tile";
+import { Ring } from "@/components/charts/ring";
+
 const ACCOUNT_TYPES: { value: AccountType; label: string; icon: typeof Wallet }[] = [
   { value: "cash", label: "Cash", icon: Banknote },
   { value: "bank", label: "Bank", icon: Landmark },
@@ -32,9 +36,9 @@ const ACCOUNT_TYPES: { value: AccountType; label: string; icon: typeof Wallet }[
 ];
 
 function utilizationTone(pct: number) {
-  if (pct >= 75) return { bar: "bg-destructive", text: "text-destructive" };
-  if (pct >= 40) return { bar: "bg-amber-500", text: "text-amber-500" };
-  return { bar: "bg-emerald-500", text: "text-emerald-500" };
+  if (pct >= 75) return { text: "text-destructive" };
+  if (pct >= 40) return { text: "text-chart-2" };
+  return { text: "text-chart-1" };
 }
 
 export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
@@ -43,24 +47,31 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
   const others = accounts.filter((a) => a.type !== "credit_card");
 
   const totalDue = cards.reduce((s, c) => s + (c.cycleSpend || 0), 0);
+  const totalLimit = cards.reduce((s, c) => s + (c.creditLimit || 0), 0);
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Accounts</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Cards, banks, and wallets — with live credit-card dues.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        icon={CreditCard}
+        eyebrow="Accounts & cards"
+        title={totalDue > 0 ? `${formatINR(totalDue)} on your cards this cycle` : "Your cards and accounts"}
+        subtitle="Cards, banks, and wallets, with live credit-card dues."
+      >
         <AddAccountButton onDone={() => router.refresh()} />
-      </div>
+      </PageHeader>
+
+      {totalLimit > 0 && (
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
+          <StatTile hero className="col-span-2 lg:col-span-1" icon={CreditCard} label="Due this cycle" value={formatINR(totalDue)} />
+          <StatTile icon={Landmark} label="Total credit limit" value={formatINR(totalLimit)} />
+          <StatTile icon={Wallet} label="Credit still free" value={formatINR(Math.max(0, totalLimit - totalDue))} />
+        </div>
+      )}
 
       {/* Credit cards */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+          <h2 className="text-base font-medium">
             Credit Cards
           </h2>
           {totalDue > 0 && (
@@ -80,7 +91,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
             hint="Add a card to track spending, utilization, and payment due dates."
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {cards.map((c) => {
               const pct = c.utilizationPct ?? 0;
               const tone = utilizationTone(pct);
@@ -88,7 +99,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
               return (
                 <div
                   key={c._id}
-                  className="group relative rounded-2xl border border-border/60 bg-gradient-to-br from-muted/40 to-background p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.15)]"
+                  className="group relative translucent-surface p-5"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2">
@@ -107,33 +118,20 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     <DeleteAccountButton id={c._id} onDone={() => router.refresh()} />
                   </div>
 
-                  <div className="mt-5 space-y-1.5">
-                    <div className="flex items-end justify-between">
-                      <span className="text-xs text-muted-foreground">
-                        This cycle
-                      </span>
-                      <span className="text-lg font-bold font-mono">
-                        {formatINR(c.cycleSpend || 0)}
-                      </span>
-                    </div>
+                  <div className="mt-5 flex items-center gap-4">
                     {c.creditLimit ? (
-                      <>
-                        <div className="h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${tone.bar}`}
-                            style={{ width: `${Math.min(100, pct)}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className={`font-medium ${tone.text}`}>
-                            {pct}% used
-                          </span>
-                          <span className="text-muted-foreground font-mono">
-                            of {formatINR(c.creditLimit)}
-                          </span>
-                        </div>
-                      </>
+                      <Ring percent={pct} size={84} stroke={9} color={tone.text}>
+                        <span className="font-mono text-base font-medium">{pct}%</span>
+                        <span className="text-[10px] text-muted-foreground">used</span>
+                      </Ring>
                     ) : null}
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">This cycle</p>
+                      <p className="font-mono text-2xl font-medium">{formatINR(c.cycleSpend || 0)}</p>
+                      {c.creditLimit ? (
+                        <p className="font-mono text-xs text-muted-foreground">of {formatINR(c.creditLimit)}</p>
+                      ) : null}
+                    </div>
                   </div>
 
                   {due !== null && (
@@ -160,7 +158,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
 
       {/* Other accounts */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+        <h2 className="text-base font-medium">
           Cash · Bank · Wallet
         </h2>
         {others.length === 0 ? (
@@ -170,7 +168,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
             hint="Optional — add bank or wallet accounts to organise where money sits."
           />
         ) : (
-          <div className="divide-y divide-border/50 rounded-2xl border border-border/60 overflow-hidden">
+          <div className="divide-y divide-border overflow-hidden translucent-surface">
             {others.map((a) => {
               const Icon =
                 ACCOUNT_TYPES.find((t) => t.value === a.type)?.icon || Wallet;
@@ -210,7 +208,7 @@ function EmptyRow({
   hint: string;
 }) {
   return (
-    <div className="rounded-2xl border border-dashed border-border/60 p-8 text-center">
+    <div className="translucent-surface p-8 text-center">
       <Icon className="h-8 w-8 mx-auto text-muted-foreground/40" />
       <p className="mt-3 text-sm font-medium">{text}</p>
       <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">{hint}</p>
@@ -265,7 +263,7 @@ function AddAccountButton({ onDone }: { onDone: () => void }) {
       title="Add account"
       description="Track a card, bank, or wallet."
       trigger={
-        <Button size="lg" className="rounded-xl gap-2 shrink-0">
+        <Button size="lg" className="h-10 rounded-full px-5 gap-2 shrink-0">
           <Plus className="h-4 w-4" /> Add
         </Button>
       }

@@ -1,3 +1,5 @@
+import { Settings } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/page-header";
 import { SettingsPanel } from "@/components/dashboard/settings-panel";
 import { ReportSettings } from "@/components/dashboard/report-settings";
 import { CategoryManager } from "@/components/categories/category-manager";
@@ -13,8 +15,8 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="space-y-6 p-4 pt-6 md:p-8 max-w-2xl mx-auto w-full">
-      <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Settings</h1>
+    <div className="mx-auto w-full max-w-3xl space-y-4 p-4 pt-6 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
+      <PageHeader icon={Settings} eyebrow="Settings" title="Make it yours" subtitle="Categories, Telegram, email reports, your data and theme." />
       <CategoryManager />
       <TelegramSettings initialLinked={telegramLinked} />
       <ReportSettings initialEnabled={weeklyEnabled} />

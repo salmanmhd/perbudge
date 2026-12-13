@@ -2,9 +2,7 @@
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
-  Send,
-  User,
-  Sparkles,
+  ArrowUp,
   Loader2,
   Copy,
   Check,
@@ -14,8 +12,7 @@ import {
   PiggyBank,
   Coffee,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { chatWithAi } from "@/app/actions/chat";
+import { LogoMark } from "@/components/brand/logo";
 import { AI_NAME } from "@/lib/ai/persona";
 
 interface Message {
@@ -155,12 +152,18 @@ export function AiChat() {
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Cancels the reply that is being written.
+  const requestRef = useRef<AbortController | null>(null);
+  useEffect(() => () => requestRef.current?.abort(), []);
 
-  // Auto-scroll on new messages
+  // Follow the reply as it grows, unless the reader has scrolled up.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const box = scrollRef.current;
+    if (!box) return;
+    const mine = messages.at(-1)?.role === "user";
+    if (mine || box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
   }, [messages, isLoading]);
 
   // Auto-expand textarea up to 160px
@@ -192,46 +195,76 @@ export function AiChat() {
       textareaRef.current.style.height = "auto";
     }
 
-    try {
-      const historyPayload = updated
-        .filter((m) => m.id !== "init-1")
-        .map((m) => ({ role: m.role, content: m.content }));
-
-      const result = await chatWithAi(historyPayload);
-
-      if (result.success && result.text) {
-        setMessages([
-          ...updated,
-          {
-            id: newId("a"),
-            role: "assistant",
-            content: result.text,
-            timestamp: stamp,
-          },
-        ]);
-      } else {
-        setMessages([
-          ...updated,
-          {
-            id: newId("err"),
-            role: "assistant",
-            content: result.text || "Sorry, I hit an error analyzing your data. Please try again.",
-            timestamp: "Error",
-          },
-        ]);
+    const request = new AbortController();
+    requestRef.current = request;
+    const replyId = newId("a");
+    const show = (content: string, timestamp: string) => {
+      if (!request.signal.aborted) {
+        setMessages([...updated, { id: replyId, role: "assistant", content, timestamp }]);
       }
+    };
+
+    // The text arrives in bursts; reveal it at a steady pace so it reads as typing.
+    let received = "";
+    let shown = 0;
+    let finished = false;
+    let typing: ReturnType<typeof setInterval> | undefined;
+    const startTyping = () =>
+      new Promise<void>((resolve) => {
+        typing = setInterval(() => {
+          if (shown < received.length) {
+            shown += Math.max(2, Math.ceil((received.length - shown) / 24));
+            show(received.slice(0, shown), stamp);
+          } else if (finished || request.signal.aborted) {
+            clearInterval(typing);
+            resolve();
+          }
+        }, 30);
+      });
+    let typed: Promise<void> | undefined;
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: request.signal,
+        body: JSON.stringify({
+          messages: updated
+            .filter((m) => m.id !== "init-1" && m.timestamp !== "Error")
+            .map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      if (!response.ok || !response.body) {
+        show((await response.text()) || "Sorry, I couldn't answer that. Please try again.", "Error");
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      typed = startTyping();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        received += decoder.decode(value, { stream: true });
+      }
+      finished = true;
+      await typed;
+      if (!received) show("Sorry, the reply came back empty. Please try again.", "Error");
     } catch {
-      setMessages([
-        ...updated,
-        {
-          id: newId("err"),
-          role: "assistant",
-          content: "Network issue. Please try again in a moment.",
-          timestamp: "Error",
-        },
-      ]);
+      clearInterval(typing);
+      show(
+        received
+          ? `${received}\n\n(The reply was cut off. Please ask again.)`
+          : "Network issue. Please try again in a moment.",
+        "Error"
+      );
     } finally {
-      setIsLoading(false);
+      clearInterval(typing);
+      if (requestRef.current === request) {
+        requestRef.current = null;
+        setIsLoading(false);
+      }
     }
   };
 
@@ -249,6 +282,9 @@ export function AiChat() {
   };
 
   const handleReset = () => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    setIsLoading(false);
     setMessages([INITIAL_MESSAGE]);
     setInput("");
   };
@@ -256,217 +292,120 @@ export function AiChat() {
   const isOnlyInitial = messages.length === 1;
 
   return (
-    <div className="flex flex-col h-full w-full bg-card/60 dark:bg-card/30 backdrop-blur-xl rounded-2xl border border-border/50 shadow-sm overflow-hidden">
-      {/* Top Bar inside Chat */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 bg-muted/20">
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex items-center justify-center w-7 h-7 rounded-lg bg-primary/10 text-primary border border-primary/20">
-            <Sparkles className="w-4 h-4" />
-            <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tracking-tight text-foreground">
-                {AI_NAME}
-              </span>
-            </div>
-            <p className="text-[11px] text-muted-foreground hidden sm:block">
-              Connected to your live transactions, budgets & EMIs
-            </p>
-          </div>
+    /* Phones get the whole screen; the card frame only appears on larger screens. */
+    <div className="relative flex h-full w-full flex-col md:overflow-hidden md:rounded-3xl md:bg-card md:shadow-(--card-shadow) md:ring-1 md:ring-border/70">
+      <div className="flex shrink-0 items-center gap-3 px-4 py-2.5 md:border-b md:border-border/60 md:px-6 md:py-3.5">
+        <LogoMark className="h-9 w-9 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base leading-tight font-medium">Ask {AI_NAME}</h1>
+          <p className="truncate text-[11px] text-muted-foreground">Answers from your own records</p>
         </div>
-
         {messages.length > 1 && (
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
             onClick={handleReset}
-            className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1.5"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             title="Start fresh conversation"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">New Chat</span>
-          </Button>
+            <RotateCcw className="h-3.5 w-3.5" />
+            New chat
+          </button>
         )}
       </div>
 
-      {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 min-h-0">
-        {messages.map((msg) => {
-          const isUser = msg.role === "user";
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex items-start gap-3 ${
-                isUser ? "flex-row-reverse" : "flex-row"
-              }`}
-            >
-              {/* Avatar */}
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border shadow-xs ${
-                  isUser
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-background text-primary border-border/60"
-                }`}
-              >
-                {isUser ? <User className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5">
+          {isOnlyInitial && !isLoading ? (
+            <div className="my-auto space-y-6 py-4">
+              <div className="space-y-2 text-center">
+                <p className="text-2xl font-normal tracking-tight md:text-3xl">What do you want to know?</p>
+                <p className="mx-auto max-w-md text-sm text-muted-foreground">
+                  Ask whether you can afford something, where the money went, or how this month is going.
+                </p>
               </div>
-
-              {/* Message Bubble Container */}
-              <div
-                className={`flex flex-col group max-w-[85%] sm:max-w-[78%] ${
-                  isUser ? "items-end" : "items-start"
-                }`}
-              >
-                <div
-                  className={`relative rounded-2xl px-4 py-3.5 shadow-xs transition-all ${
-                    isUser
-                      ? "bg-primary text-primary-foreground rounded-tr-xs"
-                      : "bg-muted/60 dark:bg-muted/30 border border-border/50 rounded-tl-xs"
-                  }`}
-                >
-                  {isUser ? (
-                    <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">
+              <div className="grid grid-cols-2 gap-2.5">
+                {SUGGESTIONS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => handleSend(item.prompt)}
+                      className="flex min-w-0 cursor-pointer flex-col items-start gap-2 rounded-2xl bg-card p-3.5 text-left shadow-(--card-shadow) ring-1 ring-border/70 transition-transform hover:-translate-y-0.5 md:bg-muted/60 md:shadow-none"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/12 text-primary">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-medium">{item.title}</span>
+                      <span className="line-clamp-2 text-xs text-muted-foreground">{item.prompt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            messages
+              .filter((msg) => msg.id !== "init-1")
+              .map((msg) =>
+                msg.role === "user" ? (
+                  <div key={msg.id} className="flex justify-end">
+                    <p className="max-w-[85%] rounded-3xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-primary-foreground">
                       {msg.content}
                     </p>
-                  ) : (
+                  </div>
+                ) : (
+                  /* Replies run the full width, without a bubble around them */
+                  <div key={msg.id} className="group">
                     <FormattedMessage content={msg.content} />
-                  )}
-                </div>
-
-                {/* Footer details: time & copy */}
-                <div
-                  className={`flex items-center gap-2 mt-1 px-1 text-[11px] text-muted-foreground ${
-                    isUser ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  {msg.timestamp && <span>{msg.timestamp}</span>}
-                  {!isUser && msg.id !== "init-1" && (
-                    <button
-                      onClick={() => handleCopy(msg.id, msg.content)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity hover:text-foreground flex items-center gap-1 cursor-pointer"
-                      title="Copy response"
-                    >
-                      {copiedId === msg.id ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-500" />
-                          <span className="text-emerald-500 text-[10px]">Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span className="text-[10px]">Copy</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Loading Bubble */}
-        {isLoading && (
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-xl bg-background text-primary border border-border/60 flex items-center justify-center shrink-0 shadow-xs">
-              <Sparkles className="w-4 h-4 animate-pulse" />
-            </div>
-            <div className="bg-muted/60 dark:bg-muted/30 border border-border/50 rounded-2xl rounded-tl-xs px-4 py-3 flex items-center gap-2.5 text-xs text-muted-foreground">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
-              <span>Analyzing your financial data...</span>
-            </div>
-          </div>
-        )}
-
-        {/* Suggestions when chat is fresh */}
-        {isOnlyInitial && !isLoading && (
-          <div className="pt-4 border-t border-border/30">
-            <p className="text-xs font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-primary" /> Suggested Questions
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {SUGGESTIONS.map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleSend(item.prompt)}
-                    className="flex items-start gap-2.5 p-3 text-left rounded-xl border border-border/50 bg-background/50 hover:bg-muted/40 hover:border-primary/40 transition-all group cursor-pointer"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                      <Icon className="w-3.5 h-3.5" />
+                    <div className="mt-1.5 flex items-center gap-3 text-[11px] text-muted-foreground">
+                      {msg.timestamp && <span>{msg.timestamp}</span>}
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(msg.id, msg.content)}
+                        className="flex cursor-pointer items-center gap-1 hover:text-foreground"
+                      >
+                        {copiedId === msg.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {copiedId === msg.id ? "Copied" : "Copy"}
+                      </button>
                     </div>
-                    <div>
-                      <div className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-                        {item.title}
-                      </div>
-                      <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
-                        {item.prompt}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                  </div>
+                )
+              )
+          )}
 
-        <div ref={messagesEndRef} />
+          {isLoading && messages.at(-1)?.role === "user" && (
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Looking through your records...
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Modern Bottom Input Box */}
-      <div className="p-3 sm:p-4 bg-background/80 dark:bg-background/50 backdrop-blur-lg border-t border-border/40">
-        <div className="relative flex flex-col rounded-xl border border-border/60 bg-background shadow-xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+      <div className="shrink-0 px-3 pb-2 md:px-6 md:pb-4">
+        <div className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-[1.75rem] bg-card py-1.5 pr-1.5 pl-4 shadow-(--card-shadow) ring-1 ring-border transition-shadow focus-within:ring-2 focus-within:ring-primary/50 md:bg-muted/60 md:shadow-none">
           <textarea
             ref={textareaRef}
             rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask anything about your spending, budget, or EMIs..."
+            placeholder={`Message ${AI_NAME}...`}
+            aria-label="Your question"
             disabled={isLoading}
-            className="w-full resize-none border-0 bg-transparent px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none disabled:opacity-50 min-h-[44px] max-h-[160px]"
+            className="max-h-[160px] min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent py-2.5 text-sm leading-5 placeholder:text-muted-foreground focus:outline-none disabled:opacity-50"
           />
-
-          {/* Bottom actions row inside the input box */}
-          <div className="flex items-center justify-between px-3 pb-2 pt-1">
-            <span className="text-[11px] text-muted-foreground/60 hidden sm:inline">
-              <kbd className="px-1 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
-                Enter
-              </kbd>{" "}
-              to send,{" "}
-              <kbd className="px-1 py-0.5 rounded bg-muted text-[10px] font-mono border border-border/60">
-                Shift + Enter
-              </kbd>{" "}
-              for new line
-            </span>
-
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => handleSend()}
-              disabled={isLoading || !input.trim()}
-              className="ml-auto h-8 px-3 rounded-lg gap-1.5 transition-all shadow-xs"
-            >
-              {isLoading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <>
-                  <span className="text-xs font-medium">Send</span>
-                  <Send className="w-3.5 h-3.5" />
-                </>
-              )}
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={() => handleSend()}
+            disabled={isLoading || !input.trim()}
+            aria-label="Send"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-35"
+          >
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+          </button>
         </div>
-
-        <p className="text-[11px] text-center text-muted-foreground/60 mt-2">
+        <p className="mt-1.5 hidden text-center text-[11px] text-muted-foreground md:block">
           {AI_NAME} works only from what you have logged. Check big decisions yourself.
         </p>
       </div>

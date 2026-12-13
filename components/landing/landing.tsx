@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import { Reveal } from "@/components/landing/reveal"
 import { CountUp } from "@/components/landing/count-up"
+import { LogoMark } from "@/components/brand/logo"
 import { TypingDemo } from "@/components/landing/typing-demo"
 import { TelegramShowcase } from "@/components/landing/telegram-showcase"
 
@@ -32,9 +33,7 @@ export function Landing() {
       <header className="sticky top-0 z-50 border-b border-emerald-950/5 bg-[#f5f9f6]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-900 font-bold text-white shadow-sm sm:h-9 sm:w-9">
-              ₹
-            </span>
+            <LogoMark className="h-8 w-8 sm:h-9 sm:w-9" />
             <span className="hidden text-base font-semibold tracking-tight min-[360px]:inline sm:text-lg">
               Perbudge
             </span>
@@ -82,7 +81,7 @@ export function Landing() {
         <section className="relative isolate overflow-hidden">
           {/* aurora + grid */}
           <div className="kh-aurora" aria-hidden>
-            <div className="kh-blob kh-blob-1 top-[-20%] left-[-10%] h-[38rem] w-[38rem] bg-[radial-gradient(circle,rgba(16,185,129,0.45),transparent_65%)]" />
+            <div className="kh-blob kh-blob-1 top-[-20%] left-[-10%] h-[38rem] w-[38rem] bg-[radial-gradient(circle,rgba(47,144,131,0.45),transparent_65%)]" />
             <div className="kh-blob kh-blob-2 top-[-10%] right-[-15%] h-[34rem] w-[34rem] bg-[radial-gradient(circle,rgba(45,212,191,0.38),transparent_65%)]" />
             <div className="kh-blob kh-blob-3 bottom-[-30%] left-[20%] h-[36rem] w-[36rem] bg-[radial-gradient(circle,rgba(163,230,53,0.22),transparent_65%)]" />
             <div className="kh-blob kh-blob-1 right-[10%] bottom-[-20%] h-[26rem] w-[26rem] bg-[radial-gradient(circle,rgba(251,191,36,0.18),transparent_65%)]" />
@@ -257,7 +256,7 @@ export function Landing() {
           className="relative isolate scroll-mt-20 overflow-hidden bg-[#04241b] py-24 text-white sm:py-32"
         >
           <div className="kh-aurora" aria-hidden>
-            <div className="kh-blob kh-blob-2 top-[-10%] left-[-10%] h-[32rem] w-[32rem] bg-[radial-gradient(circle,rgba(16,185,129,0.35),transparent_65%)]" />
+            <div className="kh-blob kh-blob-2 top-[-10%] left-[-10%] h-[32rem] w-[32rem] bg-[radial-gradient(circle,rgba(47,144,131,0.35),transparent_65%)]" />
             <div className="kh-blob kh-blob-3 right-[-10%] bottom-[-20%] h-[30rem] w-[30rem] bg-[radial-gradient(circle,rgba(45,212,191,0.28),transparent_65%)]" />
           </div>
           <div className="kh-grid-dark absolute inset-0" aria-hidden />
@@ -495,7 +494,7 @@ export function Landing() {
         <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
           <div className="relative isolate overflow-hidden rounded-[2rem] bg-[#04241b] px-6 py-20 text-center sm:rounded-[2.5rem] sm:px-12 sm:py-28">
             <div className="kh-aurora" aria-hidden>
-              <div className="kh-blob kh-blob-1 top-[-30%] left-1/2 h-[26rem] w-[26rem] -translate-x-1/2 bg-[radial-gradient(circle,rgba(16,185,129,0.4),transparent_65%)]" />
+              <div className="kh-blob kh-blob-1 top-[-30%] left-1/2 h-[26rem] w-[26rem] -translate-x-1/2 bg-[radial-gradient(circle,rgba(47,144,131,0.4),transparent_65%)]" />
               <div className="kh-blob kh-blob-3 right-[5%] bottom-[-30%] h-[22rem] w-[22rem] bg-[radial-gradient(circle,rgba(45,212,191,0.3),transparent_65%)]" />
             </div>
             <div className="kh-grid-dark absolute inset-0" aria-hidden />
@@ -532,9 +531,7 @@ export function Landing() {
       <footer className="relative border-t border-emerald-950/8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-zinc-500 sm:flex-row sm:px-8">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-900 text-xs font-bold text-white">
-              ₹
-            </span>
+            <LogoMark className="h-6 w-6" />
             <span className="font-medium text-zinc-700">Perbudge</span>
           </div>
           <p>Built for everyday finance, shared homes, and calmer decisions.</p>
@@ -571,7 +568,7 @@ function MoveRow({
   children: React.ReactNode
 }) {
   return (
-    <Reveal className="grid items-center gap-8 rounded-[1.75rem] border border-emerald-950/8 bg-white/70 p-6 backdrop-blur-sm transition-shadow hover:shadow-[0_20px_50px_-20px_rgba(6,78,59,0.25)] sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-10">
+    <Reveal className="grid items-center gap-8 rounded-[1.75rem] border border-emerald-950/8 bg-white/70 p-6 backdrop-blur-sm transition-shadow hover:shadow-[0_20px_50px_-20px_rgba(31,107,96,0.25)] sm:p-8 lg:grid-cols-2 lg:gap-14 lg:p-10">
       <div className={reverse ? "lg:order-2" : ""}>
         <span className="font-mono text-sm font-semibold tracking-tight text-emerald-600">
           {index}
@@ -652,7 +649,7 @@ function OweChip({
 /* Log — numpad / category tap flow */
 function LogVignette() {
   return (
-    <div className="mx-auto max-w-sm rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(6,78,59,0.3)] backdrop-blur">
+    <div className="mx-auto max-w-sm rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(31,107,96,0.3)] backdrop-blur">
       <div className="text-center">
         <p className="text-xs font-medium tracking-wider text-zinc-400 uppercase">
           Amount
@@ -690,14 +687,14 @@ function LogVignette() {
 /* See — mini dashboard */
 function SeeVignette() {
   const cats = [
-    { l: "Rent", v: 18000, c: "#059669" },
+    { l: "Rent", v: 18000, c: "#25766b" },
     { l: "Food", v: 7200, c: "#f59e0b" },
     { l: "Transport", v: 3100, c: "#3b82f6" },
     { l: "Shopping", v: 2400, c: "#ec4899" },
   ]
   const total = cats.reduce((s, c) => s + c.v, 0)
   return (
-    <div className="mx-auto max-w-sm rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(6,78,59,0.3)] backdrop-blur">
+    <div className="mx-auto max-w-sm rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(31,107,96,0.3)] backdrop-blur">
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-medium tracking-wider text-zinc-400 uppercase">
@@ -734,7 +731,7 @@ function SeeVignette() {
 /* Ask — AI chat */
 function AskVignette() {
   return (
-    <div className="mx-auto max-w-sm space-y-3 rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(6,78,59,0.3)] backdrop-blur">
+    <div className="mx-auto max-w-sm space-y-3 rounded-2xl border border-zinc-200/70 bg-white/90 p-5 shadow-[0_18px_50px_-20px_rgba(31,107,96,0.3)] backdrop-blur">
       <div className="flex justify-end">
         <p className="max-w-[85%] rounded-2xl rounded-br-md bg-emerald-600 px-4 py-2.5 text-sm text-white">
           Where did most of my money go last month?

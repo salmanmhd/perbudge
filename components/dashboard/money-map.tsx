@@ -55,16 +55,16 @@ export function MoneyMap({ emiTotal, cardsDue, receivable, payable }: MoneyMapPr
         <Link
           key={t.href}
           href={t.href}
-          className="group flex items-center gap-3 rounded-2xl border border-border/60 bg-background p-4 hover:border-primary/30 hover:bg-muted/30 transition-colors"
+          className="group flex items-center gap-3 translucent-surface p-4 transition-transform hover:-translate-y-0.5"
         >
-          <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0">
             <t.icon className="h-4 w-4 text-muted-foreground" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+            <p className="text-xs text-muted-foreground">
               {t.label}
             </p>
-            <p className={`text-lg font-bold font-mono tracking-tight ${t.tone}`}>
+            <p className={`text-xl font-medium font-mono tracking-tight ${t.tone}`}>
               {t.value}
             </p>
           </div>

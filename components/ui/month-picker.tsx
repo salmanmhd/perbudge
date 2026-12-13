@@ -39,7 +39,7 @@ export function MonthPicker({ value, onChange, max, className }: MonthPickerProp
         <button
           type="button"
           className={cn(
-            "flex h-9 min-w-[150px] items-center justify-center gap-2 rounded-xl border border-input bg-transparent px-3 text-sm font-medium outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+            "flex h-9 min-w-[150px] items-center justify-center gap-2 rounded-full border border-input bg-card/60 px-4 text-sm font-medium outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
             className
           )}
         >
@@ -47,7 +47,7 @@ export function MonthPicker({ value, onChange, max, className }: MonthPickerProp
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-3" align="start">
+      <PopoverContent className="w-64 rounded-3xl p-3" align="start">
         <div className="flex items-center justify-between mb-2">
           <Button variant="ghost" size="icon" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
             <ChevronLeft className="h-4 w-4" />

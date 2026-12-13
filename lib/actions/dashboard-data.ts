@@ -5,7 +5,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import connectToDatabase from "@/lib/db";
 import Transaction from "@/lib/models/transaction";
 import User from "@/lib/models/user";
-import { istDateKey, istDayStart, istMonthStart, IST_TIMEZONE } from "@/lib/time";
+import { istDateKey, istDayStart, istMonthStart, istParts, IST_TIMEZONE } from "@/lib/time";
 
 export async function ensureUserInDb() {
   const { userId } = await auth();
@@ -217,3 +217,111 @@ export async function setMonthlyBudget(amount: number) {
   return { success: true };
 }
 
+
+export interface OverviewTrends {
+  /** Today's day of the IST month, 1-based. */
+  today: number;
+  daysInMonth: number;
+  monthLabel: string;
+  lastMonthLabel: string;
+  /** Expense per day of this month, up to today. */
+  thisMonth: number[];
+  /** Expense per day of the whole previous month. */
+  lastMonth: number[];
+  /** Oldest first; the last entry is the current month. */
+  months: { label: string; income: number; expense: number }[];
+}
+
+/** Six months of totals plus day-by-day spending for this month and last. */
+export async function getOverviewTrends(): Promise<OverviewTrends> {
+  const { day: today, daysInMonth, year, month } = istParts();
+  const name = (offset: number, style: "short" | "long") =>
+    new Intl.DateTimeFormat("en-IN", { month: style, timeZone: IST_TIMEZONE }).format(istMonthStart(offset));
+  const keys = Array.from({ length: 6 }, (_, i) => istDateKey(istMonthStart(i - 5)).slice(0, 7));
+  const prevDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  const trends: OverviewTrends = {
+    today,
+    daysInMonth,
+    monthLabel: name(0, "long"),
+    lastMonthLabel: name(-1, "long"),
+    thisMonth: Array<number>(today).fill(0),
+    lastMonth: Array<number>(prevDays).fill(0),
+    months: keys.map((_, i) => ({ label: name(i - 5, "short"), income: 0, expense: 0 })),
+  };
+
+  const userObjectId = await ensureUserInDb();
+  if (!userObjectId) return trends;
+
+  const rows: { _id: { day: string; type: string }; total: number }[] = await Transaction.aggregate([
+    {
+      $match: {
+        userId: userObjectId,
+        type: { $in: ["income", "expense"] },
+        date: { $gte: istMonthStart(-5), $lt: istMonthStart(1) },
+      },
+    },
+    {
+      $group: {
+        _id: {
+          day: { $dateToString: { format: "%Y-%m-%d", date: "$date", timezone: IST_TIMEZONE } },
+          type: "$type",
+        },
+        total: { $sum: "$amount" },
+      },
+    },
+  ]);
+
+  for (const { _id, total } of rows) {
+    const index = keys.indexOf(_id.day.slice(0, 7));
+    if (index === -1) continue;
+    const type = _id.type === "income" ? "income" : "expense";
+    trends.months[index][type] += total;
+    if (type !== "expense") continue;
+    const i = Number(_id.day.slice(8)) - 1;
+    if (index === 5 && i < today) trends.thisMonth[i] += total;
+    if (index === 4) trends.lastMonth[i] += total;
+  }
+
+  return trends;
+}
+
+export interface CategoryChange {
+  name: string;
+  now: number;
+  before: number;
+}
+
+/** Spending per category: this month so far against the same days last month. */
+export async function getCategoryComparison(): Promise<CategoryChange[]> {
+  const userObjectId = await ensureUserInDb();
+  if (!userObjectId) return [];
+
+  const lastStart = istMonthStart(-1);
+  const thisStart = istMonthStart();
+  const lastEnd = new Date(Math.min(lastStart.getTime() + (istDayStart(1).getTime() - thisStart.getTime()), thisStart.getTime()));
+
+  const rows: { _id: { name: string; current: boolean }; total: number }[] = await Transaction.aggregate([
+    {
+      $match: {
+        userId: userObjectId,
+        type: "expense",
+        $or: [{ date: { $gte: thisStart, $lt: istDayStart(1) } }, { date: { $gte: lastStart, $lt: lastEnd } }],
+      },
+    },
+    {
+      $group: {
+        _id: { name: { $toLower: "$category" }, current: { $gte: ["$date", thisStart] } },
+        total: { $sum: "$amount" },
+      },
+    },
+  ]);
+
+  const byName = new Map<string, CategoryChange>();
+  for (const { _id, total } of rows) {
+    const row = byName.get(_id.name) ?? { name: _id.name, now: 0, before: 0 };
+    row[_id.current ? "now" : "before"] += total;
+    byName.set(_id.name, row);
+  }
+  return [...byName.values()].sort((a, b) => Math.max(b.now, b.before) - Math.max(a.now, a.before));
+}

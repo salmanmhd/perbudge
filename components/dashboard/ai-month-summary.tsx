@@ -19,7 +19,7 @@ export function AiMonthSummary({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+    <div className="translucent-surface p-5">
       <div className="flex items-center gap-2 text-primary">
         <Sparkles className="h-4 w-4" />
         <h2 className="font-semibold text-sm">AI recap · {monthLabel}</h2>

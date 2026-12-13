@@ -8,6 +8,7 @@ import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 function toDate(value?: string): Date | undefined {
   if (!value) return undefined;
@@ -48,6 +49,7 @@ export function DateRangePicker({
   active,
 }: DateRangePickerProps) {
   const [open, setOpen] = React.useState(false);
+  const isWide = useMediaQuery("(min-width: 640px)");
   const [range, setRange] = React.useState<DateRange | undefined>({
     from: toDate(from),
     to: toDate(to),
@@ -73,7 +75,7 @@ export function DateRangePicker({
         <button
           type="button"
           className={cn(
-            "flex h-9 items-center gap-2 rounded-xl border border-input bg-transparent px-3 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+            "flex h-9 items-center gap-2 rounded-full border border-input bg-card/60 px-4 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
             active ? "border-primary/50 bg-primary/5 font-medium" : "text-muted-foreground",
             className
           )}
@@ -82,9 +84,9 @@ export function DateRangePicker({
           <span className="truncate">{label}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-2 flex flex-col sm:flex-row gap-2" align="start">
+      <PopoverContent className="flex max-h-[75dvh] w-auto max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-3xl p-3 sm:flex-row" align="start">
         {presets && presets.length > 0 && (
-          <div className="flex sm:flex-col flex-wrap gap-1 sm:border-r sm:pr-2 sm:min-w-[130px]">
+          <div className="flex max-w-[17rem] flex-wrap gap-1 sm:min-w-[130px] sm:flex-col sm:border-r sm:border-border sm:pr-2">
             {presets.map((p) => (
               <button
                 key={p.label}
@@ -93,7 +95,7 @@ export function DateRangePicker({
                   onChange(p.from, p.to);
                   setOpen(false);
                 }}
-                className="rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-muted"
+                className="rounded-full px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted max-sm:bg-muted/60"
               >
                 {p.label}
               </button>
@@ -103,8 +105,13 @@ export function DateRangePicker({
         <Calendar
           mode="range"
           selected={range}
-          defaultMonth={range?.from}
-          numberOfMonths={2}
+          defaultMonth={
+            isWide
+              ? new Date((range?.to ?? new Date()).getFullYear(), (range?.to ?? new Date()).getMonth() - 1, 1)
+              : (range?.to ?? new Date())
+          }
+          numberOfMonths={isWide ? 2 : 1}
+          showOutsideDays={false}
           onSelect={(r) => {
             setRange(r);
             if (r?.from && r?.to && r.from.getTime() !== r.to.getTime()) {

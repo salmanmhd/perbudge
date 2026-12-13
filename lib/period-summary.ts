@@ -27,7 +27,7 @@ export interface PeriodSummary {
   categories: { category: string; amount: number; count: number }[];
   incomeSources: { category: string; amount: number }[];
   byPaymentMode: { mode: string; amount: number }[];
-  /** Daily buckets for ranges up to ~2 months, monthly beyond that. */
+  /** Daily buckets for ranges up to ~3 months, monthly beyond that. */
   series: SummaryBucket[];
   seriesUnit: "day" | "month";
   topExpenses: { id: string; amount: number; note: string; category: string; dateISO: string }[];
@@ -75,7 +75,7 @@ export async function computePeriodSummary(
     Ledger.find({ userId, date: { $gte: from, $lte: to } }).lean(),
   ]);
 
-  const seriesUnit: "day" | "month" = days <= 62 ? "day" : "month";
+  const seriesUnit: "day" | "month" = days <= 92 ? "day" : "month";
   const keyOf = (d: Date) =>
     seriesUnit === "day"
       ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`

@@ -26,6 +26,7 @@ import { QuickAddDrawer } from "@/components/dashboard/quick-add-drawer"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { InstallAppButton } from "@/components/pwa/install-app-button"
 import { AI_NAME } from "@/lib/ai/persona";
+import { LogoMark } from "@/components/brand/logo";
 
 type NavItem = {
   href: string
@@ -74,17 +75,17 @@ export function DashboardNavigation() {
     <Link
       key={item.href}
       href={item.href}
-      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
+      className={`flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium transition-all duration-200 ${
         isActive(item.href)
-          ? "bg-primary/15 text-primary shadow-sm"
-          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+          ? "bg-primary text-primary-foreground shadow-sm"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground"
       }`}
     >
       <item.icon className="h-5 w-5 shrink-0" />
       <span
         className={
           expandLabel
-            ? "whitespace-nowrap opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            ? "whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100"
             : "whitespace-nowrap"
         }
       >
@@ -96,58 +97,54 @@ export function DashboardNavigation() {
   return (
     <>
       {/* ── Desktop Sidebar (Hover Expand) ── */}
-      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden border-r border-border/40 bg-background/95 shadow-[2px_0_15px_-3px_rgba(0,0,0,0.1)] backdrop-blur-xl transition-[width] duration-300 ease-in-out hover:w-64 md:fixed md:top-0 md:left-0 md:flex md:h-screen">
-        <div className="flex h-16 w-64 shrink-0 items-center border-b border-border/40 px-4">
+      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden rounded-[2rem] bg-card/90 shadow-(--card-shadow) ring-1 ring-border/70 backdrop-blur-xl transition-[width] duration-300 ease-in-out focus-within:w-60 hover:w-60 md:fixed md:top-3 md:bottom-3 md:left-3 md:flex">
+        <div className="flex h-16 w-60 shrink-0 items-center px-3.5">
           <Link href="/dashboard" className="flex w-full items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
-              <span className="text-sm font-bold text-primary-foreground">
-                ₹
-              </span>
-            </div>
-            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            <LogoMark className="h-9 w-9 shrink-0" />
+            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
               Perbudge
             </span>
           </Link>
         </div>
 
-        <nav className="w-64 flex-1 space-y-1 overflow-x-hidden overflow-y-auto px-2 py-4">
+        <nav className="flex w-16 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2.5 py-2 [scrollbar-width:none] group-focus-within:w-60 group-hover:w-60">
           {PRIMARY.map((i) => renderLink(i))}
 
-          <div className="mx-3 my-2 border-t border-border/40" />
+          <div className="mx-3 my-1 shrink-0 border-t border-border/60" />
           {MONEY.map((i) => renderLink(i))}
-          <div className="mx-3 my-2 border-t border-border/40" />
+          <div className="mx-3 my-1 shrink-0 border-t border-border/60" />
           {AI.map((i) => renderLink(i))}
         </nav>
 
-        <div className="flex w-64 shrink-0 flex-col gap-1 border-t border-border/40 p-2">
+        <div className="flex w-16 shrink-0 flex-col gap-1 px-2.5 py-2.5 group-focus-within:w-60 group-hover:w-60">
           {renderLink({
             href: "/dashboard/settings",
             label: "Settings",
             icon: Settings,
           })}
-          <InstallAppButton className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10 [&>span]:whitespace-nowrap [&>span]:opacity-0 [&>span]:transition-opacity [&>span]:duration-300 group-hover:[&>span]:opacity-100" />
+          <InstallAppButton className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10 [&>span]:whitespace-nowrap [&>span]:opacity-0 [&>span]:transition-opacity [&>span]:duration-300 group-hover:[&>span]:opacity-100" />
           {mounted && (
             <button
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted/50 hover:text-foreground"
+              className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground"
             >
               {resolvedTheme === "dark" ? (
                 <Sun className="h-5 w-5 shrink-0" />
               ) : (
                 <Moon className="h-5 w-5 shrink-0" />
               )}
-              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
                 {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
               </span>
             </button>
           )}
-          <div className="flex items-center gap-3 rounded-lg px-3 py-2.5">
+          <div className="flex h-11 shrink-0 items-center gap-3 px-2">
             <div className="shrink-0">
-              <UserButton />
+              {mounted && <UserButton />}
             </div>
-            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
               Account
             </span>
           </div>
@@ -155,10 +152,10 @@ export function DashboardNavigation() {
       </aside>
 
       {/* Spacer for desktop since sidebar is fixed */}
-      <div className="hidden w-16 shrink-0 md:block" />
+      <div className="hidden w-[76px] shrink-0 md:block" />
 
       {/* ── Desktop floating Add button (A or N also opens it) ── */}
-      <div className="fixed right-6 bottom-6 z-40 hidden md:block">
+      <div className={`fixed right-6 bottom-6 z-40 hidden ${pathname === "/dashboard/ask-ai" ? "" : "md:block"}`}>
         <QuickAddDrawer triggerShortcut>
           <button
             aria-label="Add transaction"

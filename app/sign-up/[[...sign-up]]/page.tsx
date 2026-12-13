@@ -1,5 +1,6 @@
 import { SignUp } from "@clerk/nextjs"
 import Link from "next/link"
+import { LogoMark } from "@/components/brand/logo"
 import { ArrowLeft } from "lucide-react"
 
 export default function SignUpPage() {
@@ -19,9 +20,7 @@ export default function SignUpPage() {
 
       <div className="z-10 flex w-full max-w-md animate-in flex-col items-center space-y-6 duration-500 zoom-in-95 fade-in">
         <div className="flex flex-col items-center space-y-2 text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/20">
-            <span className="text-xl font-bold text-primary-foreground">₹</span>
-          </div>
+          <LogoMark className="mb-2 h-14 w-14" />
           <h1 className="text-2xl font-bold tracking-tight">
             Create your account
           </h1>

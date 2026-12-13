@@ -12,7 +12,9 @@ import { PeriodPicker } from "@/components/dashboard/period-picker";
 import { SummaryView } from "@/components/dashboard/summary-view";
 import { AiMonthSummary } from "@/components/dashboard/ai-month-summary";
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { List, PlusCircle } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { formatINR } from "@/lib/finance";
 import { PendingNavProvider } from "@/components/dashboard/pending-nav";
 import { ResultsBar } from "@/components/dashboard/results-bar";
 
@@ -88,24 +90,27 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
   });
 
   return (
-    <div className="p-4 pt-6 md:p-8 max-w-[1000px] mx-auto w-full space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Transactions</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Every transaction, with a summary for any month or date range.
-          </p>
-        </div>
+    <div className="app-page">
+      <PageHeader
+        icon={List}
+        eyebrow="Transactions"
+        title={
+          summary && summary.expense > 0
+            ? `You spent ${formatINR(summary.expense)} ${mode === "month" ? `in ${monthLabel}` : "in this period"}`
+            : "Every transaction, in one place"
+        }
+        subtitle="With a summary for any month or date range."
+      >
         <Link href="/dashboard/add">
-          <Button className="gap-2 rounded-full">
+          <Button className="h-10 gap-2 rounded-full px-5">
             <PlusCircle className="h-4 w-4" />
             Add New
           </Button>
         </Link>
-      </div>
+      </PageHeader>
 
       <PendingNavProvider>
-      <div className="space-y-6">
+      <div className="space-y-4">
       <Suspense fallback={null}>
         <PeriodPicker mode={mode} month={month} from={from} to={to} />
       </Suspense>
@@ -115,7 +120,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       {summary && <SummaryView s={summary} />}
 
       <div id="all-transactions" className="space-y-3 scroll-mt-4">
-        <h2 className="font-semibold">
+        <h2 className="text-base font-medium">
           All transactions{" "}
           <span className="text-muted-foreground font-normal text-sm">({data.total})</span>
         </h2>

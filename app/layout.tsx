@@ -1,4 +1,4 @@
-import { Inter, JetBrains_Mono } from "next/font/google"
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google"
 import { ClerkProvider } from "@clerk/nextjs"
 
 import "./globals.css"
@@ -6,8 +6,9 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { cn } from "@/lib/utils";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 
-const fontSans = Inter({
-  subsets: ["latin"],
+const fontSans = Plus_Jakarta_Sans({
+  // latin-ext carries the ₹ sign
+  subsets: ["latin", "latin-ext"],
   variable: "--font-sans",
 })
 
@@ -32,8 +33,8 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover" as const,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#d3ebe7" },
+    { media: "(prefers-color-scheme: dark)", color: "#102522" },
   ],
 }
 

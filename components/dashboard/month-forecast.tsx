@@ -97,7 +97,7 @@ export function MonthForecast({ plan }: { plan: BudgetPlan }) {
   };
 
   return (
-    <div className="rounded-2xl border border-border/60 p-5 space-y-5">
+    <div className="translucent-surface p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarRange className="h-4 w-4 text-primary" />

@@ -100,3 +100,74 @@ export function generateJson<T>(
     (text) => options.read(JSON.parse(text))
   );
 }
+
+export type AiStream = { success: true; stream: AsyncGenerator<string> } | { success: false; error: string };
+
+/** A model that goes quiet for this long is treated as hung. */
+const STREAM_IDLE_MS = 45_000;
+
+/**
+ * Text as it is written. Another model is tried only until the first words
+ * arrive; after that a failure ends the stream with an error.
+ */
+export async function streamText(
+  contents: Content[],
+  options: GenerateOptions & { signal?: AbortSignal }
+): Promise<AiStream> {
+  const ai = getClient();
+  if (!ai) return { success: false, error: "AI is not set up yet (GEMINI_API_KEY is missing)." };
+
+  let lastError: unknown = null;
+
+  for (const model of MODEL_CHAIN) {
+    const idle = new AbortController();
+    let timer = setTimeout(() => idle.abort(), STREAM_IDLE_MS);
+    const keepAlive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => idle.abort(), STREAM_IDLE_MS);
+    };
+
+    try {
+      const response = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: {
+          systemInstruction: options.system,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+          abortSignal: options.signal ? AbortSignal.any([idle.signal, options.signal]) : idle.signal,
+        },
+      });
+
+      let first = "";
+      while (!first) {
+        const next = await response.next();
+        if (next.done) throw new Error("Empty response");
+        first = next.value.text ?? "";
+      }
+
+      async function* rest() {
+        try {
+          yield first;
+          for await (const chunk of response) {
+            keepAlive();
+            if (chunk.text) yield chunk.text;
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      keepAlive();
+      return { success: true, stream: rest() };
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      console.warn(`[ai] ${model} failed: ${errorMessage(err, String(err))}`);
+      if (isAuthError(err) || options.signal?.aborted) break;
+    }
+  }
+
+  return {
+    success: false,
+    error: aiErrorMessage(lastError, options.fallbackError ?? "The AI is busy right now. Please try again in a bit."),
+  };
+}

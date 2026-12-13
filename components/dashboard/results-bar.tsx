@@ -33,7 +33,7 @@ export function ResultsBar({
   };
 
   return (
-    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+    <div className="rounded-3xl border border-primary/20 bg-primary/5 p-4 flex flex-wrap items-center gap-x-6 gap-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {search && (
           <Chip label={`“${search}”`} onClear={() => clear("search")} />

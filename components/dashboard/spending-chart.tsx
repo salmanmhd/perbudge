@@ -1,15 +1,9 @@
 "use client";
 
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AXIS_TICK, TooltipBox, compactAmount } from "@/components/charts/chart-tooltip";
+import { istDateKey } from "@/lib/time";
+import type { ChartTooltipProps } from "@/lib/chart-types";
 
 interface DailyData {
   date: string;
@@ -17,91 +11,57 @@ interface DailyData {
   label: string;
 }
 
-import type { ChartTooltipProps } from "@/lib/chart-types";
-
-interface SpendingChartProps {
-  data: DailyData[];
+function DayTooltip({ active, payload }: ChartTooltipProps<DailyData>) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return <TooltipBox title={point.label} rows={[{ label: "Spent", value: point.amount }]} />;
 }
 
-function CustomTooltip({ active, payload }: ChartTooltipProps<DailyData>) {
-  if (!active || !payload?.length) return null;
-
-  const amount = payload[0].value ?? 0;
-  const formattedAmount = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-
-  return (
-    <div className="bg-popover/95 backdrop-blur-sm border border-border rounded-lg px-3 py-2 shadow-lg">
-      <p className="text-xs text-muted-foreground">{payload[0]?.payload?.label}</p>
-      <p className="text-sm font-semibold font-mono">{formattedAmount}</p>
-    </div>
-  );
-}
-
-export function SpendingChart({ data }: SpendingChartProps) {
+export function SpendingChart({ data }: { data: DailyData[] }) {
   if (!data.length) {
     return (
-      <div className="flex items-center justify-center h-[200px] text-muted-foreground text-sm">
+      <div className="flex h-[200px] items-center justify-center text-sm text-muted-foreground">
         No spending data available
       </div>
     );
   }
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = data.find((d) => d.date === istDateKey());
+  const spendDays = data.filter((d) => d.amount > 0).map((d) => d.amount).sort((a, b) => a - b);
+  const typical = spendDays[Math.floor(spendDays.length / 2)];
 
   return (
-    <div className="w-full h-[220px] md:h-[260px]">
+    <div className="h-[240px] w-full md:h-[300px]">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={data}
-          margin={{ top: 5, right: 5, left: -20, bottom: 5 }}
-        >
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke="var(--border)"
-            opacity={0.5}
-          />
-          <XAxis
-            dataKey="label"
-            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-            tickLine={false}
-            axisLine={false}
-            interval="preserveStartEnd"
-            minTickGap={40}
-          />
-          <YAxis
-            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={(value) =>
-              value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value
-            }
-          />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.3 }} />
-          <Bar
+        <AreaChart data={data} margin={{ top: 16, right: 8, left: -14, bottom: 0 }}>
+          <defs>
+            <linearGradient id="day-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
+          <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" minTickGap={40} />
+          <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={compactAmount} />
+          <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--chart-1)", strokeDasharray: "3 3" }} />
+          {typical ? (
+            <ReferenceLine
+              y={typical}
+              stroke="var(--chart-2)"
+              strokeDasharray="2 4"
+              label={{ value: `Typical ${compactAmount(typical)}`, position: "insideTopRight", fontSize: 11, fill: "var(--chart-2)" }}
+            />
+          ) : null}
+          <Area
+            type="monotone"
             dataKey="amount"
-            radius={[4, 4, 0, 0]}
-            maxBarSize={24}
-          >
-            {data.map((entry) => (
-              <Cell
-                key={entry.date}
-                fill={
-                  entry.date === today
-                    ? "var(--primary)"
-                    : entry.amount > 0
-                    ? "var(--chart-3)"
-                    : "var(--muted)"
-                }
-                opacity={entry.date === today ? 1 : 0.7}
-              />
-            ))}
-          </Bar>
-        </BarChart>
+            stroke="var(--chart-1)"
+            strokeWidth={2.5}
+            fill="url(#day-fill)"
+            activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 3 }}
+          />
+          {today && <ReferenceDot x={today.label} y={today.amount} r={5} fill="var(--chart-2)" stroke="var(--card)" strokeWidth={3} />}
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );

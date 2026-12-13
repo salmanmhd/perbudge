@@ -72,7 +72,7 @@ export function renderWeeklyReportEmail(
   const emiRow = s.monthlyEmiTotal
     ? `<tr>${statCell("Monthly EMIs", formatINR(s.monthlyEmiTotal), "#b45309")}${
         s.receivable
-          ? statCell("Owed to you", formatINR(s.receivable), "#059669")
+          ? statCell("Owed to you", formatINR(s.receivable), "#25766b")
           : statCell("You owe", formatINR(s.payable), "#dc2626")
       }</tr>`
     : "";
@@ -104,7 +104,7 @@ export function renderWeeklyReportEmail(
                       ? statCell(
                           "Savings rate",
                           `${savingsRate}%`,
-                          savingsRate >= s.savingsTargetPct ? "#059669" : "#b45309"
+                          savingsRate >= s.savingsTargetPct ? "#25766b" : "#b45309"
                         )
                       : statCell("Income logged", formatINR(s.monthIncome))
                   }

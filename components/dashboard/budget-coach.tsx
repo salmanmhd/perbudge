@@ -53,7 +53,7 @@ export function BudgetCoach() {
   }, [apply]);
 
   return (
-    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 space-y-4">
+    <div className="translucent-surface p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-primary">
           <Sparkles className="h-4 w-4" />

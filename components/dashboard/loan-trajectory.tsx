@@ -1,32 +1,69 @@
 "use client";
 
-import {
-  ComposedChart,
-  Area,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatINR, type LoanTrajectory, type TrajectoryPoint } from "@/lib/finance";
 import type { ChartTooltipProps } from "@/lib/chart-types";
-import { CalendarCheck, TrendingDown, Wallet, PartyPopper } from "lucide-react";
+import { AXIS_TICK, TooltipBox, compactAmount } from "@/components/charts/chart-tooltip";
+import { PartyPopper } from "lucide-react";
 
-const compact = (n: number) =>
-  n >= 100000 ? `${(n / 100000).toFixed(1)}L` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`;
+function PointTooltip({
+  active,
+  payload,
+  field,
+  label,
+}: ChartTooltipProps<TrajectoryPoint> & { field: "outstanding" | "outflow"; label: string }) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p) return null;
+  return <TooltipBox title={p.label} rows={[{ label, value: p[field] }]} />;
+}
 
-function ChartTooltip({ active, payload }: ChartTooltipProps<TrajectoryPoint>) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0]?.payload;
+function LineCard({
+  data,
+  field,
+  color,
+  shape,
+  label,
+  marks = [],
+}: {
+  data: TrajectoryPoint[];
+  field: "outstanding" | "outflow";
+  color: string;
+  shape: "monotone" | "stepAfter";
+  label: string;
+  /** Month labels to mark with a dot on the line. */
+  marks?: string[];
+}) {
+  const id = `loan-${field}`;
   return (
-    <div className="bg-popover/95 backdrop-blur-sm border border-border rounded-lg px-3 py-2 shadow-lg space-y-0.5">
-      <p className="text-xs text-muted-foreground">{p?.label}</p>
-      <p className="text-sm font-semibold font-mono">{formatINR(p?.outstanding ?? 0)} left</p>
-      <p className="text-[11px] text-muted-foreground font-mono">
-        Paying {formatINR(p?.outflow ?? 0)}/mo
-      </p>
+    <div className="h-[220px] w-full md:h-[260px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 12, right: 10, left: -12, bottom: 0 }}>
+          <defs>
+            <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={color} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
+          <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" minTickGap={32} />
+          <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={compactAmount} />
+          <Tooltip content={<PointTooltip field={field} label={label} />} cursor={{ stroke: color, strokeDasharray: "3 3" }} />
+          <Area
+            type={shape}
+            dataKey={field}
+            stroke={color}
+            strokeWidth={3}
+            fill={`url(#${id})`}
+            activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 3 }}
+          />
+          {marks.map((month) => {
+            const point = data.find((p) => p.label === month);
+            return point ? (
+              <ReferenceDot key={month} x={month} y={point[field]} r={5} fill="var(--chart-2)" stroke="var(--card)" strokeWidth={3} />
+            ) : null;
+          })}
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -38,149 +75,61 @@ export function LoanTrajectoryChart({ trajectory }: { trajectory: LoanTrajectory
   const years = Math.floor(monthsToDebtFree / 12);
   const months = monthsToDebtFree % 12;
   const durationText = [years ? `${years}y` : "", months ? `${months}m` : ""].filter(Boolean).join(" ") || "—";
-  const maxOutflow = Math.max(...points.map((p) => p.outflow));
 
   return (
-    <div className="rounded-2xl border border-border/60 p-5 space-y-5">
-      <div className="flex items-center gap-2">
-        <TrendingDown className="h-4 w-4 text-primary" />
-        <h2 className="font-semibold">Payoff trajectory</h2>
-      </div>
-
-      {/* Milestone stats */}
-      <div className="grid grid-cols-3 gap-3">
-        <Milestone icon={CalendarCheck} label="Debt-free by" value={debtFreeLabel ?? "—"} accent />
-        <Milestone icon={TrendingDown} label="Time to clear" value={durationText} />
-        <Milestone icon={Wallet} label="Paying now" value={`${formatINR(currentMonthlyOutflow)}`} sub="/mo" />
-      </div>
-
-      {/* Chart: outstanding (area) + monthly outflow (step line) */}
-      <div className="w-full h-[240px] md:h-[280px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={points} margin={{ top: 8, right: 4, left: -8, bottom: 0 }}>
-            <defs>
-              <linearGradient id="ltOutstanding" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--primary)" stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
-            <XAxis
-              dataKey="label"
-              tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              tickLine={false}
-              axisLine={false}
-              interval="preserveStartEnd"
-              minTickGap={36}
-            />
-            <YAxis
-              yAxisId="left"
-              tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={compact}
-              width={40}
-            />
-            <YAxis
-              yAxisId="right"
-              orientation="right"
-              domain={[0, Math.ceil((maxOutflow * 1.6) / 1000) * 1000]}
-              tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={compact}
-              width={36}
-            />
-            <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
-            <Area
-              yAxisId="left"
-              type="monotone"
-              dataKey="outstanding"
-              stroke="var(--primary)"
-              strokeWidth={2}
-              fill="url(#ltOutstanding)"
-            />
-            <Line
-              yAxisId="right"
-              type="stepAfter"
-              dataKey="outflow"
-              stroke="var(--chart-2)"
-              strokeWidth={2}
-              dot={false}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Legend */}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground -mt-2">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ background: "var(--primary)" }} /> Balance left
-          <span className="font-mono">({formatINR(totalOutstanding)})</span>
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full" style={{ background: "var(--chart-2)" }} /> Monthly payment
-        </span>
-      </div>
-
-      {/* Freed-EMI timeline */}
-      {freedEvents.length > 0 && (
-        <div className="space-y-2 pt-1">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            As each loan clears, cash frees up
+    <div className="grid gap-4 xl:grid-cols-3">
+      <section className="min-w-0 translucent-surface p-4 md:p-5 xl:col-span-2">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-medium">Balance left to repay</h2>
+            <p className="font-mono text-2xl font-medium">{formatINR(totalOutstanding)}</p>
+          </div>
+          <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-chart-2" /> A loan closes · {durationText} to clear
           </p>
-          <div className="space-y-2">
+        </div>
+        <div className="mt-2">
+          <LineCard
+            data={points}
+            field="outstanding"
+            color="var(--chart-1)"
+            shape="monotone"
+            label="Balance left"
+            marks={freedEvents.map((e) => e.label)}
+          />
+        </div>
+      </section>
+
+      <section className="min-w-0 translucent-surface p-4 md:p-5">
+        <h2 className="text-base font-medium">Monthly payment</h2>
+        <p className="font-mono text-2xl font-medium">{formatINR(currentMonthlyOutflow)}</p>
+        <div className="mt-2">
+          <LineCard data={points} field="outflow" color="var(--chart-3)" shape="stepAfter" label="Monthly payment" />
+        </div>
+      </section>
+
+      {freedEvents.length > 0 && (
+        <section className="translucent-surface p-4 md:p-5 xl:col-span-3">
+          <h2 className="text-base font-medium">As each loan clears, cash frees up</h2>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             {freedEvents.map((e, i) => (
-              <div
-                key={e.name + i}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-muted/20 px-4 py-2.5"
-              >
+              <li key={e.name + i} className="flex items-center justify-between gap-3 rounded-2xl bg-muted/70 px-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{e.name}</p>
+                  <p className="truncate text-sm font-medium">{e.name}</p>
                   <p className="text-xs text-muted-foreground">clears {e.label}</p>
                 </div>
-                <span className="shrink-0 text-sm font-mono font-semibold text-emerald-600 dark:text-emerald-500">
+                <span className="shrink-0 font-mono text-sm font-medium text-emerald-600 dark:text-emerald-300">
                   +{formatINR(e.emiFreed)}/mo
                 </span>
-              </div>
+              </li>
             ))}
-            <div className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-2.5 text-sm">
-              <PartyPopper className="h-4 w-4 text-primary shrink-0" />
+            <li className="flex items-center gap-2 rounded-2xl bg-primary/10 px-4 py-2.5 text-sm">
+              <PartyPopper className="h-4 w-4 shrink-0 text-primary" />
               <span className="font-medium">Debt-free by {debtFreeLabel}</span>
-              <span className="ml-auto font-mono font-semibold text-emerald-600 dark:text-emerald-500">
-                +{formatINR(currentMonthlyOutflow)}/mo back
-              </span>
-            </div>
-          </div>
-        </div>
+            </li>
+          </ul>
+        </section>
       )}
-    </div>
-  );
-}
-
-function Milestone({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  icon: typeof CalendarCheck;
-  label: string;
-  value: string;
-  sub?: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className={`rounded-2xl border p-4 ${accent ? "border-primary/25 bg-primary/5" : "border-border/60 bg-muted/30"}`}>
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        <Icon className="h-3.5 w-3.5" />
-        <p className="text-[11px] uppercase tracking-wider font-medium">{label}</p>
-      </div>
-      <p className={`mt-1 text-lg font-bold font-mono tracking-tight ${accent ? "text-primary" : ""}`}>
-        {value}
-        {sub && <span className="text-xs text-muted-foreground font-sans font-normal">{sub}</span>}
-      </p>
     </div>
   );
 }

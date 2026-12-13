@@ -64,10 +64,10 @@ export function RecentTransactions({ transactions }: { transactions: RecentTrans
       {transactions.map((tx) => (
         <div
           key={tx._id}
-          className="flex items-center gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors duration-150"
+          className="flex items-center gap-3 p-3 rounded-2xl hover:bg-muted/60 transition-colors duration-150"
         >
           {/* Category icon */}
-          <div className="w-10 h-10 rounded-xl bg-muted/80 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center shrink-0">
             <CategoryIcon name={tx.category} colored className="h-5 w-5" />
           </div>
 
@@ -102,7 +102,7 @@ export function RecentTransactions({ transactions }: { transactions: RecentTrans
           <p
             className={`text-sm font-semibold font-mono shrink-0 ${
               tx.type === "income"
-                ? "text-emerald-500"
+                ? "text-emerald-600 dark:text-emerald-400"
                 : tx.type === "expense"
                 ? "text-destructive"
                 : "text-foreground"

@@ -1,23 +1,18 @@
 "use client";
 
-import { useTransition } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2, ChevronLeft, ChevronRight, CreditCard, Banknote } from "lucide-react";
+import { Trash2, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { deleteTransaction } from "@/lib/actions/transaction-list";
 import { usePathname, useRouter } from "next/navigation";
 import { usePendingNav } from "@/components/dashboard/pending-nav";
 import { EditTransactionDialog } from "@/components/transactions/edit-transaction-dialog";
-import { SortHeader } from "@/components/ui/sort-header";
 import { TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
+import { useCategories } from "@/components/categories/categories-provider";
+import { findCategory } from "@/lib/categories";
+import { formatINR } from "@/lib/finance";
+import { cn } from "@/lib/utils";
 
 interface Transaction {
   _id: string;
@@ -39,35 +34,30 @@ interface TransactionTableProps {
   sort: TransactionSort;
 }
 
-export function TransactionTable({
-  transactions,
-  total,
-  totalPages,
-  currentPage,
-  sort,
-}: TransactionTableProps) {
+/** Matches the page size the transactions page asks for. */
+const PAGE_SIZE = 25;
+
+const dayLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+function sortName(key: string, dir: "asc" | "desc") {
+  if (key === "date") return dir === "asc" ? "Oldest first" : "Newest first";
+  if (key === "amount") return dir === "asc" ? "Lowest amount" : "Highest amount";
+  const label = key === "counterparty" ? "Paid to / from" : key.charAt(0).toUpperCase() + key.slice(1);
+  return `${label} ${dir === "asc" ? "A to Z" : "Z to A"}`;
+}
+
+export function TransactionTable({ transactions, total, totalPages, currentPage, sort }: TransactionTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const nav = usePendingNav();
+  const categories = useCategories();
   const [isPending, startTransition] = useTransition();
+  // On phones the actions appear for the row that was tapped.
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-
-  const formatDate = (dateString: string) => {
-    const d = new Date(dateString);
-    return new Intl.DateTimeFormat("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }).format(d);
-  };
-
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (!confirm("Delete this transaction?")) return;
     startTransition(async () => {
       await deleteTransaction(id);
@@ -75,194 +65,77 @@ export function TransactionTable({
     });
   };
 
-  const handlePageChange = (page: number) => {
+  const go = (changes: Record<string, string | null>) => {
     const params = new URLSearchParams(window.location.search);
-    params.set("page", String(page));
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null) params.delete(k);
+      else params.set(k, v);
+    }
     nav.push(`${pathname}?${params.toString()}`);
   };
-
-  const applySort = (key: string, dir: "asc" | "desc") => {
-    const params = new URLSearchParams(window.location.search);
-    params.set("sort", key);
-    params.set("dir", dir);
-    params.delete("page");
-    nav.push(`${pathname}?${params.toString()}`);
-  };
-
-  // Same column flips direction; a new one starts the way people expect.
-  const toggleSort = (key: string) =>
-    applySort(
-      key,
-      sort.key === key ? (sort.dir === "asc" ? "desc" : "asc") : key === "date" || key === "amount" ? "desc" : "asc"
-    );
 
   if (!transactions.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-center">
-        <p className="text-muted-foreground text-lg">No transactions found</p>
-        <p className="text-muted-foreground text-sm mt-1">
-          Start by adding your first income or expense.
-        </p>
-        <Button
-          className="mt-4"
-          onClick={() => router.push("/dashboard/add")}
-        >
+      <div className="translucent-surface flex flex-col items-center justify-center py-16 text-center">
+        <p className="text-lg text-muted-foreground">No transactions found</p>
+        <p className="mt-1 text-sm text-muted-foreground">Start by adding your first income or expense.</p>
+        <Button className="mt-4" onClick={() => router.push("/dashboard/add")}>
           Add Transaction
         </Button>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {/* ── Mobile Card View (hidden on md and up) ── */}
-      <div className="md:hidden space-y-3">
-        <label className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-          Sort by
-          <select
-            value={`${sort.key}:${sort.dir}`}
-            onChange={(e) => {
-              const [key, dir] = e.target.value.split(":");
-              applySort(key, dir as "asc" | "desc");
-            }}
-            className="rounded-md border border-border/60 bg-background px-2 py-1 text-foreground"
-          >
-            {Object.keys(TRANSACTION_SORTS).flatMap((key) =>
-              (["asc", "desc"] as const).map((dir) => (
-                <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
-                  {key === "counterparty" ? "Paid to / from" : key.charAt(0).toUpperCase() + key.slice(1)}{" "}
-                  {key === "date"
-                    ? dir === "asc" ? "(oldest first)" : "(newest first)"
-                    : key === "amount"
-                      ? dir === "asc" ? "(low to high)" : "(high to low)"
-                      : dir === "asc" ? "(A to Z)" : "(Z to A)"}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        {transactions.map((tx) => (
-          <div key={tx._id} className="p-4 rounded-xl border border-border/40 bg-card flex flex-col gap-3">
-            <div className="flex justify-between items-start">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-muted/80 flex items-center justify-center shrink-0">
-                  <CategoryIcon name={tx.category} colored className="h-5 w-5" />
-                </div>
-                <div className="space-y-1 min-w-0">
-                  <p className="font-medium break-words">{tx.note || tx.category}</p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <p className="text-xs text-muted-foreground capitalize">{tx.category}</p>
-                    <span className="text-muted-foreground">·</span>
-                    <p className="text-xs text-muted-foreground">{formatDate(tx.date)}</p>
-                    {tx.counterparty && (
-                      <>
-                        <span className="text-muted-foreground">·</span>
-                        <p className="text-xs text-muted-foreground">{tx.counterparty}</p>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <div className="text-right space-y-1">
-                <p className={`font-mono font-medium ${tx.type === "income" ? "text-emerald-500" : tx.type === "expense" ? "text-destructive" : ""}`}>
-                  {tx.type === "income" ? "+" : tx.type === "expense" ? "-" : ""}
-                  {formatCurrency(tx.amount)}
-                </p>
-                <div className="flex items-center gap-1.5 justify-end">
-                  {tx.paymentMode === "credit_card" ? (
-                    <CreditCard className="h-3 w-3 text-muted-foreground" />
-                  ) : (
-                    <Banknote className="h-3 w-3 text-muted-foreground" />
-                  )}
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider ${
-                    tx.type === "income" ? "bg-emerald-500/10 text-emerald-500" : tx.type === "expense" ? "bg-destructive/10 text-destructive" : "bg-blue-500/10 text-blue-500"
-                  }`}>
-                    {tx.type}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="pt-2 border-t border-border/40 flex justify-end gap-1">
-              <EditTransactionDialog tx={tx} />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 text-muted-foreground hover:text-destructive gap-1"
-                onClick={() => handleDelete(tx._id)}
-                disabled={isPending}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span className="text-xs">Delete</span>
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+  // Sorted by date, the list reads as days; otherwise it's one flat list.
+  const byDay = sort.key === "date";
+  const groups: { label: string; items: Transaction[] }[] = [];
+  for (const tx of transactions) {
+    const label = byDay ? dayLabel(tx.date) : "";
+    const last = groups.at(-1);
+    if (last && last.label === label) last.items.push(tx);
+    else groups.push({ label, items: [tx] });
+  }
 
-      {/* ── Desktop Table View (hidden on small screens) ── */}
-      <div className="hidden md:block rounded-lg border border-border/40 overflow-hidden bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/30 hover:bg-muted/30">
-              <SortHeader column="date" sort={sort} onSort={toggleSort} className="w-[120px]">Date</SortHeader>
-              <SortHeader column="description" sort={sort} onSort={toggleSort}>Description</SortHeader>
-              <SortHeader column="category" sort={sort} onSort={toggleSort}>Category</SortHeader>
-              <SortHeader column="counterparty" sort={sort} onSort={toggleSort}>Paid to / from</SortHeader>
-              <SortHeader column="type" sort={sort} onSort={toggleSort}>Type</SortHeader>
-              <SortHeader column="amount" sort={sort} onSort={toggleSort} align="right">Amount</SortHeader>
-              <TableHead className="w-[96px]"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {transactions.map((tx) => (
-              <TableRow key={tx._id} className="group">
-                <TableCell className="text-muted-foreground text-xs">
-                  {formatDate(tx.date)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <CategoryIcon name={tx.category} colored className="h-4 w-4 shrink-0" />
-                    <p className="font-medium">{tx.note || tx.category}</p>
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground capitalize">{tx.category}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {tx.counterparty || "—"}
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        tx.type === "income"
-                          ? "bg-emerald-500/10 text-emerald-500"
-                          : tx.type === "expense"
-                          ? "bg-destructive/10 text-destructive"
-                          : "bg-blue-500/10 text-blue-500"
-                      }`}
-                    >
-                      {tx.type}
-                    </span>
-                    {tx.paymentMode === "credit_card" ? (
-                      <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
-                    ) : (
-                      <Banknote className="h-3.5 w-3.5 text-muted-foreground" />
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell
-                  className={`text-right font-mono font-medium ${
-                    tx.type === "income"
-                      ? "text-emerald-500"
-                      : tx.type === "expense"
-                      ? "text-destructive"
-                      : ""
-                  }`}
-                >
-                  {tx.type === "income" ? "+" : tx.type === "expense" ? "-" : ""}
-                  {formatCurrency(tx.amount)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+  return (
+    <div className="space-y-3">
+      <label className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        Sort by
+        <select
+          value={`${sort.key}:${sort.dir}`}
+          onChange={(e) => {
+            const [key, dir] = e.target.value.split(":");
+            go({ sort: key, dir, page: null });
+          }}
+          className="rounded-full border border-border bg-card px-3 py-1.5 text-foreground"
+        >
+          {Object.keys(TRANSACTION_SORTS).flatMap((key) =>
+            (["desc", "asc"] as const).map((dir) => (
+              <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                {sortName(key, dir)}
+              </option>
+            ))
+          )}
+        </select>
+      </label>
+
+      {groups.map((group, g) => {
+        // A day cut off by paging has no honest total, so it shows none.
+        const partial = (g === 0 && currentPage > 1) || (g === groups.length - 1 && currentPage < totalPages);
+        const spent = group.items.reduce((s, t) => (t.type === "expense" ? s + t.amount : s), 0);
+        return (
+          <section key={`${group.label}-${g}`} className="translucent-surface p-2">
+            {byDay && (
+              <div className="flex items-baseline justify-between gap-3 px-3 pt-1.5 pb-1 text-xs text-muted-foreground">
+                <h3 className="font-medium">{group.label}</h3>
+                {!partial && spent > 0 && <span className="font-mono">{formatINR(Math.round(spent))} spent</span>}
+              </div>
+            )}
+            <ul>
+              {group.items.map((tx) => {
+                const color = findCategory(categories, tx.category)?.color || "var(--muted-foreground)";
+                const open = openId === tx._id;
+                const actions = (
+                  <>
                     <EditTransactionDialog tx={tx} compact />
                     <Button
                       variant="ghost"
@@ -274,37 +147,93 @@ export function TransactionTable({
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                  </>
+                );
+                return (
+                  <li key={tx._id} className={cn("group rounded-2xl transition-colors hover:bg-muted/60", open && "bg-muted/60")}>
+                    <div
+                      onClick={() => setOpenId(open ? null : tx._id)}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 md:grid-cols-[minmax(0,26rem)_8rem_minmax(0,1fr)_auto] md:gap-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{ background: `color-mix(in oklch, ${color} 16%, transparent)` }}
+                        >
+                          <CategoryIcon name={tx.category} colored className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium" title={tx.note || tx.category}>
+                            {tx.note || tx.category}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground capitalize">
+                            {[tx.category, !byDay && shortDate(tx.date), tx.type === "transfer" && "transfer"]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {/* Phones have no third column */}
+                            {tx.counterparty && <span className="md:hidden"> · {tx.counterparty}</span>}
+                          </p>
+                        </div>
+                      </div>
 
-      {/* Pagination */}
+                      <p
+                        className={cn(
+                          "text-right font-mono text-sm font-semibold",
+                          tx.type === "income" && "text-emerald-600 dark:text-emerald-300"
+                        )}
+                      >
+                        {tx.type === "income" ? "+" : ""}
+                        {formatINR(tx.amount)}
+                      </p>
+
+                      <p className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground md:flex">
+                        {tx.paymentMode === "credit_card" && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5">
+                            <CreditCard className="h-3 w-3" /> Card
+                          </span>
+                        )}
+                        <span className="truncate">{tx.counterparty}</span>
+                      </p>
+
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 md:flex"
+                      >
+                        {actions}
+                      </div>
+                    </div>
+                    {open && <div className="flex justify-end gap-1 px-3 pb-2 md:hidden">{actions}</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+
       {totalPages > 1 && (
         <div className="flex items-center justify-between py-2">
           <p className="text-sm text-muted-foreground">
-            Showing {(currentPage - 1) * 20 + 1}–
-            {Math.min(currentPage * 20, total)} of {total}
+            Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, total)} of {total}
           </p>
           <div className="flex gap-1">
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
+              className="h-8 w-8 rounded-full"
+              aria-label="Previous page"
               disabled={currentPage <= 1}
-              onClick={() => handlePageChange(currentPage - 1)}
+              onClick={() => go({ page: String(currentPage - 1) })}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button
               variant="outline"
               size="icon"
-              className="h-8 w-8"
+              className="h-8 w-8 rounded-full"
+              aria-label="Next page"
               disabled={currentPage >= totalPages}
-              onClick={() => handlePageChange(currentPage + 1)}
+              onClick={() => go({ page: String(currentPage + 1) })}
             >
               <ChevronRight className="h-4 w-4" />
             </Button>

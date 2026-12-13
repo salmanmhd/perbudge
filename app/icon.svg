@@ -1,4 +1,5 @@
-<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" rx="8" fill="#10B981" />
-  <text x="50%" y="50%" font-family="sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle" dominant-baseline="central">₹</text>
+<svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+  <rect width="48" height="48" rx="12" fill="#1F6B60" />
+  <rect x="10" y="8" width="11" height="32" rx="5.5" fill="#fff" />
+  <path d="M25 8H26A13 13 0 0 1 26 34H25Z" fill="#8FE3C8" />
 </svg>

@@ -113,7 +113,7 @@ export function TypingDemo() {
   return (
     <div className="mx-auto w-full max-w-md">
       {/* Input bar */}
-      <div className="kh-ring-gradient relative rounded-2xl bg-white/80 p-4 shadow-[0_20px_60px_-15px_rgba(6,78,59,0.35)] backdrop-blur-xl">
+      <div className="kh-ring-gradient relative rounded-2xl bg-white/80 p-4 shadow-[0_20px_60px_-15px_rgba(31,107,96,0.35)] backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-sm">
             <Sparkles className="h-4 w-4" />
@@ -146,7 +146,7 @@ export function TypingDemo() {
       <div className="relative min-h-[104px]">
         <div
           key={i}
-          className={`rounded-2xl bg-white p-4 shadow-[0_20px_60px_-15px_rgba(6,78,59,0.35)] transition-all duration-500 ${
+          className={`rounded-2xl bg-white p-4 shadow-[0_20px_60px_-15px_rgba(31,107,96,0.35)] transition-all duration-500 ${
             showCard
               ? "opacity-100 translate-y-0 scale-100"
               : "opacity-0 translate-y-2 scale-[0.98]"

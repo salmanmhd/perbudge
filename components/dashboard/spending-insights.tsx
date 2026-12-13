@@ -17,10 +17,10 @@ export function SpendingInsights({
 }) {
   const list = limit ? insights.slice(0, limit) : insights;
   return (
-    <div className="rounded-2xl border border-border/60 bg-muted/30 p-5">
+    <div className="min-w-0 translucent-surface p-4 md:p-5">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Sparkles className="h-4 w-4" />
-        <h2 className="text-xs font-semibold uppercase tracking-wider">Spending insights</h2>
+        <h2 className="text-base font-medium text-foreground">Spending insights</h2>
       </div>
       {list.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -33,7 +33,7 @@ export function SpendingInsights({
             const Icon = t.icon;
             return (
               <li key={i.id} className="flex gap-3">
-                <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${t.cls}`}>
+                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${t.cls}`}>
                   <Icon className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">

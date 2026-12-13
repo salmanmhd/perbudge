@@ -22,13 +22,16 @@ import {
   Sparkles,
   Gauge,
   ArrowRight,
-  Banknote,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/dashboard/page-header";
+import { Ring } from "@/components/charts/ring";
+import { SectionTabs } from "@/components/dashboard/section-tabs";
+
 const BUCKET_META = {
-  needs: { label: "Needs", hint: "EMIs, rent, food, bills, transport", color: "bg-primary" },
-  wants: { label: "Wants", hint: "Shopping, entertainment, extras", color: "bg-amber-500" },
-  savings: { label: "Savings", hint: "What stays with you", color: "bg-emerald-500" },
+  needs: { label: "Needs", hint: "EMIs, rent, food, bills, transport", color: "text-chart-1" },
+  wants: { label: "Wants", hint: "Shopping, entertainment, extras", color: "text-chart-2" },
+  savings: { label: "Savings", hint: "What stays with you", color: "text-chart-3" },
 } as const;
 
 export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
@@ -40,21 +43,24 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
       : 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            Budget Plan
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Plan with the 50/30/20 rule and per-category limits — tracked live.
-          </p>
-        </div>
+    <div className="mx-auto w-full max-w-[880px] space-y-4">
+      <PageHeader
+        icon={PiggyBank}
+        eyebrow="Budget"
+        title={
+          !hasIncome
+            ? "Plan your month"
+            : plan.safeToSpendLeft >= 0
+              ? `${formatINR(Math.round(plan.safeToSpendLeft))} safe to spend this month`
+              : `You're ${formatINR(Math.round(-plan.safeToSpendLeft))} over this month`
+        }
+        subtitle="Plan with the 50/30/20 rule and per-category limits, tracked live."
+      >
         <EditPlanButton plan={plan} onDone={() => router.refresh()} />
-      </div>
+      </PageHeader>
 
       {!hasIncome ? (
-        <div className="rounded-2xl border border-dashed border-border/60 p-10 text-center">
+        <div className="translucent-surface p-10 text-center">
           <Target className="h-9 w-9 mx-auto text-muted-foreground/40" />
           <p className="mt-3 font-medium">Set your monthly income to start</p>
           <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
@@ -66,26 +72,20 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
           </div>
         </div>
       ) : (
-        <>
-          {/* Money flow — the centrepiece */}
-          <MoneyFlow plan={plan} savingsRate={savingsRate} />
-
-          {/* Month forecast — planned outflows, EMIs, dues */}
-          <MonthForecast plan={plan} />
-
-          {/* Pace projection */}
-          <PaceCard plan={plan} />
-
-          {/* AI budget coach */}
-          <BudgetCoach />
-
+        <SectionTabs
+          tabs={[
+            {
+              label: "This month",
+              content: (
+                <>
+                  <MoneyFlow plan={plan} savingsRate={savingsRate} />
           {/* 50/30/20 */}
-          <div className="rounded-2xl border border-border/60 p-5 space-y-5">
+          <div className="translucent-surface p-5 space-y-5">
             <div className="flex items-center gap-2">
               <PiggyBank className="h-4 w-4 text-primary" />
-              <h2 className="font-semibold">The 50 / 30 / 20 split</h2>
+              <h2 className="font-medium">The 50 / 30 / 20 split</h2>
             </div>
-            <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2">
               {plan.buckets.map((b) => {
                 const meta = BUCKET_META[b.bucket];
                 const value = b.bucket === "savings" ? plan.projectedSavings : b.spent;
@@ -96,35 +96,18 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
                 const over = b.bucket !== "savings" && value > b.targetAmount;
                 const under = b.bucket === "savings" && value < b.targetAmount;
                 return (
-                  <div key={b.bucket} className="space-y-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <div>
-                        <span className="text-sm font-medium">{meta.label}</span>
-                        <span className="text-xs text-muted-foreground ml-2">
-                          {b.targetPct}% · {meta.hint}
-                        </span>
-                      </div>
-                      <span className="text-sm font-mono">
-                        <span
-                          className={
-                            over || under ? "text-amber-500 font-semibold" : ""
-                          }
-                        >
-                          {formatINR(Math.max(0, value))}
-                        </span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          / {formatINR(b.targetAmount)}
-                        </span>
-                      </span>
-                    </div>
-                    <div className="h-2.5 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all ${
-                          over ? "bg-amber-500" : meta.color
-                        }`}
-                        style={{ width: `${Math.min(100, pct)}%` }}
-                      />
+                  <div key={b.bucket} className="flex min-w-0 flex-col items-center gap-2 text-center" title={meta.hint}>
+                    <Ring percent={pct} size={92} stroke={10} color={over ? "text-destructive" : meta.color}>
+                      <span className="font-mono text-lg font-medium">{pct}%</span>
+                    </Ring>
+                    <div>
+                      <p className="text-sm font-medium">
+                        {meta.label} <span className="text-xs text-muted-foreground">{b.targetPct}%</span>
+                      </p>
+                      <p className={`font-mono text-xs ${over || under ? "text-amber-600 dark:text-amber-400" : ""}`}>
+                        {formatINR(Math.max(0, value))}
+                      </p>
+                      <p className="font-mono text-[11px] text-muted-foreground">of {formatINR(b.targetAmount)}</p>
                     </div>
                   </div>
                 );
@@ -133,7 +116,7 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
           </div>
 
           {/* Category budgets */}
-          <div className="rounded-2xl border border-border/60 p-5 space-y-4">
+          <div className="translucent-surface p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-primary" />
@@ -169,10 +152,10 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
                           </span>
                         </span>
                       </div>
-                      <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div className="h-2.5 rounded-full bg-muted overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
-                            over ? "bg-destructive" : "bg-primary"
+                            over ? "bg-destructive" : "bg-chart-1"
                           }`}
                           style={{ width: `${Math.min(100, pct)}%` }}
                         />
@@ -183,10 +166,17 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
               </div>
             )}
           </div>
-
+                </>
+              ),
+            },
+            {
+              label: "Plan ahead",
+              content: (
+                <>
+                  <MonthForecast plan={plan} />
           {/* Goals */}
           {plan.financialGoals && (
-            <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
+            <div className="translucent-surface p-5">
               <div className="flex items-center gap-2 text-primary">
                 <Sparkles className="h-4 w-4" />
                 <h2 className="font-semibold text-sm">Your goals</h2>
@@ -196,98 +186,69 @@ export function BudgetPanel({ plan }: { plan: BudgetPlan }) {
               </p>
             </div>
           )}
-        </>
+                </>
+              ),
+            },
+            {
+              label: "Coach",
+              content: (
+                <>
+                  <PaceCard plan={plan} />
+                  <BudgetCoach />
+                </>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );
 }
 
 function MoneyFlow({ plan, savingsRate }: { plan: BudgetPlan; savingsRate: number }) {
-  const income = plan.monthlyIncome;
-  const emi = plan.monthlyEmiTotal;
-  const savings = plan.savingsTargetAmount;
   const disc = plan.discretionaryBudget;
   const spent = plan.totalSpent;
   const safe = plan.safeToSpendLeft;
-  const safePositive = safe >= 0;
-
-  const pct = (n: number) => (income > 0 ? Math.max(0, (n / income) * 100) : 0);
-  const emiPct = pct(emi);
-  const savePct = pct(savings);
-  const discPct = Math.max(0, 100 - emiPct - savePct);
+  const daysLeft = Math.max(1, plan.daysInMonth - plan.daysElapsed + 1);
+  const used = disc > 0 ? Math.round((spent / disc) * 100) : 100;
 
   return (
-    <div className="rounded-2xl border border-border/60 p-5 space-y-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Banknote className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold">Money flow · this month</h2>
-        </div>
-        <span className="text-xs text-muted-foreground">Savings rate {savingsRate}%</span>
-      </div>
-
-      {/* Safe to spend — the number that matters */}
-      <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
-          Safe to spend
-        </p>
-        <p
-          className={`text-3xl md:text-4xl font-bold font-mono tracking-tight ${
-            safePositive ? "text-emerald-600 dark:text-emerald-500" : "text-destructive"
-          }`}
-        >
-          {formatINR(safe)}
-        </p>
-        <p className="text-xs text-muted-foreground mt-1 max-w-md">
-          {safePositive ? (
-            <>
-              left for everyday spending this month — after EMIs and your{" "}
-              {formatINR(savings)} savings goal.
-            </>
-          ) : (
-            <>
-              you&apos;re {formatINR(Math.abs(safe))} past your everyday budget.
-              Ease up to protect your savings goal.
-            </>
-          )}
-        </p>
-      </div>
-
-      {/* Allocation bar: how income is committed */}
-      <div className="space-y-2">
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
-          <div className="bg-amber-500" style={{ width: `${emiPct}%` }} />
-          <div className="bg-emerald-500" style={{ width: `${savePct}%` }} />
-          <div className="bg-primary/40" style={{ width: `${discPct}%` }} />
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-          <Legend color="bg-amber-500" label={`EMIs ${formatINR(emi)}`} />
-          <Legend color="bg-emerald-500" label={`Savings ${formatINR(savings)}`} />
-          <Legend color="bg-primary/40" label={`Everyday ${formatINR(disc)}`} />
+    <div className="translucent-surface p-5 md:p-6">
+      <div className="flex flex-wrap items-center gap-6">
+        <Ring percent={used} size={132} stroke={12} color={safe < 0 ? "text-destructive" : "text-chart-1"}>
+          <span className="font-mono text-2xl font-medium">{Math.min(used, 999)}%</span>
+          <span className="text-[10px] text-muted-foreground">used</span>
+        </Ring>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">{safe >= 0 ? "You can spend about" : "Over your everyday budget by"}</p>
+          <p className={`font-mono text-4xl font-medium ${safe < 0 ? "text-destructive" : ""}`}>
+            {formatINR(Math.round(safe >= 0 ? safe / daysLeft : -safe))}
+            {safe >= 0 && <span className="text-base text-muted-foreground"> a day</span>}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {formatINR(Math.round(spent))} spent of {formatINR(Math.round(disc))} · {daysLeft} days left
+          </p>
         </div>
       </div>
 
-      {/* Waterfall */}
-      <div className="space-y-1.5 text-sm">
-        <FlowRow label="Income" value={income} strong />
-        <FlowRow label="Fixed EMIs" value={-emi} muted hint="from your loans" href="/dashboard/loans" />
-        <FlowRow label={`Savings goal (${plan.savingsTargetPct}%)`} value={-savings} muted />
-        <div className="border-t border-border/50 my-1.5" />
-        <FlowRow label="Everyday budget" value={disc} strong />
-        <FlowRow label="Spent so far" value={-spent} muted />
-        <div className="border-t border-border/50 my-1.5" />
-        <FlowRow label="Safe to spend" value={safe} strong tone={safePositive ? "good" : "bad"} />
-      </div>
+      <details className="group mt-4 border-t border-border pt-3">
+        <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground">
+          <span className="group-open:hidden">How this is worked out</span>
+          <span className="hidden group-open:inline">Hide the working</span>
+        </summary>
+        <div className="mt-3 space-y-1.5 text-sm">
+          <FlowRow label="Income" value={plan.monthlyIncome} strong />
+          <FlowRow label="Fixed EMIs" value={-plan.monthlyEmiTotal} muted hint="from your loans" href="/dashboard/loans" />
+          <FlowRow label={`Savings goal (${plan.savingsTargetPct}%)`} value={-plan.savingsTargetAmount} muted />
+          <div className="my-1.5 border-t border-border" />
+          <FlowRow label="Everyday budget" value={disc} strong />
+          <FlowRow label="Spent so far" value={-spent} muted />
+          <div className="my-1.5 border-t border-border" />
+          <FlowRow label="Safe to spend" value={safe} strong tone={safe >= 0 ? "good" : "bad"} />
+          <p className="pt-1 text-xs text-muted-foreground">Projected savings rate {savingsRate}%</p>
+        </div>
+      </details>
     </div>
-  );
-}
-
-function Legend({ color, label }: { color: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={`h-2 w-2 rounded-full ${color}`} />
-      {label}
-    </span>
   );
 }
 
@@ -362,7 +323,7 @@ function PaceCard({ plan }: { plan: BudgetPlan }) {
       : "text-emerald-600 dark:text-emerald-500";
 
   return (
-    <div className={`rounded-2xl border p-5 ${toneRing}`}>
+    <div className={`rounded-3xl border p-5 ${toneRing}`}>
       <div className="flex items-center gap-2">
         <Gauge className={`h-4 w-4 ${toneText}`} />
         <h2 className="font-semibold text-sm">This month&apos;s pace</h2>

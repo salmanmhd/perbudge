@@ -18,9 +18,9 @@ export default async function DashboardLayout({
 
   return (
     <CategoriesProvider categories={categories}>
-    <div className="flex flex-col md:flex-row min-h-screen bg-background">
+    <div className="flex flex-col md:flex-row min-h-screen app-canvas">
       <DashboardNavigation />
-      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0 w-full">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 w-full">
         {children}
       </div>
     </div>

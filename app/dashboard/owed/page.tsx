@@ -7,7 +7,7 @@ export default async function OwedPage() {
     getLedger("client"),
   ]);
   return (
-    <div className="p-4 pt-6 md:p-8 max-w-[900px] mx-auto w-full">
+    <div className="app-page">
       <OwedPanel personal={personal} client={client} />
     </div>
   );

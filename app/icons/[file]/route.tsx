@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
+import { brandIconDataUri } from "@/lib/brand";
 
 /**
  * PNG app icons for the web app manifest, rendered at
- * build time from the brand mark (emerald tile with ₹).
+ * build time from the brand mark.
  */
 const ICONS: Record<string, { size: number; maskable?: boolean }> = {
   "icon-192.png": { size: 192 },
@@ -24,35 +25,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
 
   // Maskable icons fill the square (the OS crops them); regular ones get a rounded tile.
   return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: maskable ? "#10B981" : "transparent",
-        }}
-      >
-        <div
-          style={{
-            width: maskable ? "100%" : "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "#10B981",
-            borderRadius: maskable ? 0 : size * 0.22,
-            color: "white",
-            fontSize: size * (maskable ? 0.46 : 0.6),
-            fontWeight: 700,
-          }}
-        >
-          ₹
-        </div>
-      </div>
-    ),
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    <img src={brandIconDataUri({ bleed: maskable })} width={size} height={size} />,
     { width: size, height: size }
   );
 }

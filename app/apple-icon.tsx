@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { brandIconDataUri } from "@/lib/brand";
 
 // iOS home-screen icon. A file convention (not metadata.icons) so it doesn't
 // replace the app/icon.svg favicon.
@@ -7,23 +8,9 @@ export const contentType = "image/png";
 
 export default function AppleIcon() {
   return new ImageResponse(
-    (
-      <div
-        style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "#10B981",
-          color: "white",
-          fontSize: 110,
-          fontWeight: 700,
-        }}
-      >
-        ₹
-      </div>
-    ),
+    // Full bleed: iOS rounds the corners itself.
+    // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+    <img src={brandIconDataUri({ bleed: true })} width={size.width} height={size.height} />,
     size
   );
 }

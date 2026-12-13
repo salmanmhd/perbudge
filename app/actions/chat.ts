@@ -1,41 +1,11 @@
 "use server";
 
-import type { Content } from "@google/genai";
-import { auth } from "@clerk/nextjs/server";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import { cachedAi } from "@/lib/ai/cache";
 import { buildAiContext } from "@/lib/actions/finance-snapshot";
-import { generateJson, generateText } from "@/lib/ai/client";
-import { chatSystem, dataBlock, HEALTH_SYSTEM } from "@/lib/ai/prompts";
+import { generateJson } from "@/lib/ai/client";
+import { dataBlock, HEALTH_SYSTEM } from "@/lib/ai/prompts";
 import { FINDINGS_SCHEMA, readFindings, type Finding } from "@/lib/ai/findings";
-
-/** Enough to follow a conversation without the cost growing forever. */
-const MAX_TURNS = 12;
-const MAX_CHARS = 2000;
-
-export async function chatWithAi(messageHistory: { role: string; content: string }[]) {
-  const { userId } = await auth();
-  if (!userId) return { success: false, text: "Please sign in again." };
-
-  const contents: Content[] = messageHistory.slice(-MAX_TURNS).map((m) => ({
-    role: m.role === "assistant" ? "model" : "user",
-    parts: [{ text: String(m.content).slice(0, MAX_CHARS) }],
-  }));
-  // The conversation sent to the model has to open with the user.
-  while (contents[0]?.role === "model") contents.shift();
-  if (!contents.length) return { success: false, text: "Ask me something about your money." };
-
-  try {
-    const context = (await buildAiContext()) || "Nothing has been recorded yet.";
-    const result = await generateText(contents, { system: chatSystem(context) });
-    return result.success
-      ? { success: true, text: result.data }
-      : { success: false, text: result.error };
-  } catch (error) {
-    console.error("Chat error:", error);
-    return { success: false, text: "Sorry, something went wrong. Please try again." };
-  }
-}
 
 /** Prioritised findings for the Insights page. */
 export async function analyzeFinances(fresh = false): Promise<{
