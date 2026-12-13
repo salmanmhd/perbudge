@@ -8,6 +8,27 @@ function getBotToken(): string {
   return token;
 }
 
+/**
+ * Failures where the request never left, so sending again can't post anything
+ * twice. A timeout while waiting for the reply is deliberately not one of them.
+ */
+const NOT_SENT = new Set(["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH"]);
+const ATTEMPTS = 3;
+
+async function telegramFetch(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      const code = (error as { cause?: { code?: string } }).cause?.code ?? "";
+      if (attempt >= ATTEMPTS || !NOT_SENT.has(code)) throw error;
+      // The URL holds the bot token, so only the code is logged.
+      console.warn(`Telegram unreachable (${code}), attempt ${attempt} of ${ATTEMPTS}`);
+      await new Promise((resolve) => setTimeout(resolve, attempt * 500));
+    }
+  }
+}
+
 export interface InlineKeyboardButton {
   text: string;
   callback_data?: string;
@@ -42,7 +63,7 @@ export async function sendTelegramMessage(
   if (options?.parse_mode) payload.parse_mode = options.parse_mode;
   if (options?.reply_markup) payload.reply_markup = options.reply_markup;
 
-  const res = await fetch(url, {
+  const res = await telegramFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -70,7 +91,7 @@ async function sendTelegramUpload(
   form.set(field, file, filename);
   if (options?.caption) form.set("caption", options.caption);
   if (options?.reply_markup) form.set("reply_markup", JSON.stringify(options.reply_markup));
-  const res = await fetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/${method}`, {
+  const res = await telegramFetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/${method}`, {
     method: "POST",
     body: form,
   });
@@ -101,7 +122,7 @@ export async function sendTelegramRichMessage(
   html: string,
   options?: { reply_markup?: InlineKeyboardMarkup }
 ): Promise<TelegramResult> {
-  const res = await fetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/sendRichMessage`, {
+  const res = await telegramFetch(`${TELEGRAM_API_BASE}/bot${getBotToken()}/sendRichMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, rich_message: { html }, reply_markup: options?.reply_markup }),
@@ -130,7 +151,7 @@ export async function editTelegramMessageText(
   if (options?.parse_mode) payload.parse_mode = options.parse_mode;
   if (options?.reply_markup !== undefined) payload.reply_markup = options.reply_markup;
 
-  const res = await fetch(url, {
+  const res = await telegramFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -148,7 +169,7 @@ export async function editTelegramReplyMarkup(
   replyMarkup: InlineKeyboardMarkup = { inline_keyboard: [] }
 ) {
   const token = getBotToken();
-  const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/editMessageReplyMarkup`, {
+  const res = await telegramFetch(`${TELEGRAM_API_BASE}/bot${token}/editMessageReplyMarkup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, message_id: messageId, reply_markup: replyMarkup }),
@@ -176,7 +197,7 @@ export async function answerCallbackQuery(
     payload.show_alert = showAlert;
   }
 
-  const res = await fetch(url, {
+  const res = await telegramFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -207,7 +228,7 @@ export const BOT_COMMANDS = [
 /** Registers the command menu (idempotent, safe to call repeatedly). */
 export async function setTelegramCommands() {
   const token = getBotToken();
-  const res = await fetch(`${TELEGRAM_API_BASE}/bot${token}/setMyCommands`, {
+  const res = await telegramFetch(`${TELEGRAM_API_BASE}/bot${token}/setMyCommands`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ commands: BOT_COMMANDS }),
@@ -231,7 +252,7 @@ export async function setTelegramWebhook(webhookUrl: string, secretToken?: strin
     payload.secret_token = secretToken;
   }
 
-  const res = await fetch(url, {
+  const res = await telegramFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -247,7 +268,7 @@ export async function getTelegramWebhookInfo() {
   const token = getBotToken();
   const url = `${TELEGRAM_API_BASE}/bot${token}/getWebhookInfo`;
 
-  const res = await fetch(url, {
+  const res = await telegramFetch(url, {
     method: "GET",
   });
 
@@ -257,7 +278,7 @@ export async function getTelegramWebhookInfo() {
 /** Shows "typing…" in the chat. Telegram clears it after ~5s or on the next message. */
 export async function sendChatAction(chatId: number | string, action: "typing" = "typing") {
   const token = getBotToken();
-  await fetch(`${TELEGRAM_API_BASE}/bot${token}/sendChatAction`, {
+  await telegramFetch(`${TELEGRAM_API_BASE}/bot${token}/sendChatAction`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, action }),
