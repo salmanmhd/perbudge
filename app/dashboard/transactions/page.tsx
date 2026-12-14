@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getAllTransactions } from "@/lib/actions/transaction-list";
-import { getPeriodSummary } from "@/lib/actions/summary";
+import { getPeriodSummary, getRecordRange } from "@/lib/actions/summary";
 import { getMyMonthlySummary } from "@/lib/actions/monthly-summary";
 import { isFinishedMonth } from "@/lib/monthly-ai-summary";
 import { parseHidden } from "@/lib/hidden-categories";
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FileUp, List, PlusCircle } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { formatINR } from "@/lib/finance";
+import { istDateKey, istRange } from "@/lib/time";
 import { PendingNavProvider } from "@/components/dashboard/pending-nav";
 import { ResultsBar } from "@/components/dashboard/results-bar";
 
@@ -25,6 +26,8 @@ interface PageProps {
     page?: string;
     hide?: string;
     month?: string;
+    year?: string;
+    view?: string;
     from?: string;
     to?: string;
     cat?: string;
@@ -34,13 +37,11 @@ interface PageProps {
   }>;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Transactions + summary in one place. Defaults to the current month; the
- * period picker switches to any month or date range.
+ * period picker switches to any month, a year, all time or a date range.
  */
 export default async function TransactionsPage({ searchParams }: PageProps) {
   const params = await searchParams;
@@ -50,22 +51,30 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
 
   let from: string;
   let to: string;
-  let mode: "month" | "range";
-  let month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  let mode: "month" | "year" | "all" | "range";
+  let month = istDateKey().slice(0, 7);
+  let year = istDateKey().slice(0, 4);
 
   if (params.from && params.to && DATE_RE.test(params.from) && DATE_RE.test(params.to)) {
     mode = "range";
     [from, to] = params.from <= params.to ? [params.from, params.to] : [params.to, params.from];
+  } else if (params.view === "all") {
+    mode = "all";
+    ({ from, to } = await getRecordRange());
+  } else if (params.year && /^\d{4}$/.test(params.year)) {
+    mode = "year";
+    year = params.year;
+    from = `${year}-01-01`;
+    to = `${year}-12-31`;
   } else {
     mode = "month";
-    if (params.month && /^\d{4}-\d{2}$/.test(params.month)) month = params.month;
+    if (params.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month)) month = params.month;
     const [y, m] = month.split("-").map(Number);
-    from = ymd(new Date(y, m - 1, 1));
-    to = ymd(new Date(y, m, 0));
+    from = `${month}-01`;
+    to = `${month}-${new Date(Date.UTC(y, m, 0)).getUTCDate()}`;
   }
 
-  const [fy, fm, fd] = from.split("-").map(Number);
-  const [ty, tm, td] = to.split("-").map(Number);
+  const range = istRange(from, to);
   const showAi = mode === "month" && isFinishedMonth(month, now);
 
   const [summary, data, aiText] = await Promise.all([
@@ -73,8 +82,8 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
     getAllTransactions({
       type: params.type,
       search: params.search,
-      from: new Date(fy, fm - 1, fd),
-      to: new Date(ty, tm - 1, td, 23, 59, 59, 999),
+      from: range.from,
+      to: range.to,
       hide,
       categoryExact: params.cat?.slice(0, 60) || undefined,
       page: params.page ? Math.max(1, Number(params.page) || 1) : 1,
@@ -91,6 +100,8 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
     year: "numeric",
   });
 
+  const periodLabel = { month: `in ${monthLabel}`, year: `in ${year}`, all: "in all", range: "in this period" }[mode];
+
   return (
     <div className="app-page">
       <PageHeader
@@ -98,10 +109,10 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
         eyebrow="Transactions"
         title={
           summary && summary.expense > 0
-            ? `You spent ${formatINR(summary.expense)} ${mode === "month" ? `in ${monthLabel}` : "in this period"}`
+            ? `You spent ${formatINR(summary.expense)} ${periodLabel}`
             : "Every transaction, in one place"
         }
-        subtitle="With a summary for any month or date range."
+        subtitle="With a summary for any month, year or all time."
       >
         <Button asChild variant="outline" className="h-10 gap-2 rounded-full px-5">
           <Link href="/dashboard/import">
@@ -120,7 +131,7 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       <PendingNavProvider>
       <div className="space-y-4">
       <Suspense fallback={null}>
-        <PeriodPicker mode={mode} month={month} from={from} to={to} />
+        <PeriodPicker mode={mode} month={month} year={year} from={from} to={to} />
       </Suspense>
 
       {showAi && <AiMonthSummary key={month} month={month} monthLabel={monthLabel} initialText={aiText} />}

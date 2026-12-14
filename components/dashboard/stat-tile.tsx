@@ -15,6 +15,7 @@ export function StatTile({
   sub,
   hero,
   tone,
+  stack,
   className,
   children,
 }: {
@@ -24,6 +25,8 @@ export function StatTile({
   sub?: React.ReactNode;
   hero?: boolean;
   tone?: keyof typeof TONE;
+  /** Puts the icon above the number on phones, for amounts that can run into lakhs. */
+  stack?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -35,7 +38,7 @@ export function StatTile({
         className
       )}
     >
-      <div className="flex items-center gap-2.5">
+      <div className={cn("flex gap-2.5", stack ? "flex-col items-start sm:flex-row sm:items-center" : "items-center")}>
         <span
           className={cn(
             "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1",
@@ -44,9 +47,16 @@ export function StatTile({
         >
           <Icon className="h-4 w-4" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-full">
           <p className={cn("truncate text-xs", hero ? "text-white/75" : "text-muted-foreground")}>{label}</p>
-          <p className={cn("truncate font-mono text-xl font-medium md:text-2xl", !hero && tone && TONE[tone])}>
+          <p
+            className={cn(
+              "truncate font-mono font-medium md:text-2xl",
+              // Crores still have to fit half a phone's width.
+              stack && typeof value === "string" && value.length > 11 ? "text-base sm:text-xl" : "text-xl",
+              !hero && tone && TONE[tone]
+            )}
+          >
             {value}
           </p>
         </div>

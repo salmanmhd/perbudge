@@ -36,6 +36,13 @@ export function istDayStart(offset = 0, now: Date = new Date()): Date {
   return istMidnight(year, month, day + offset);
 }
 
+/** The instants that open and close the India days `from` to `to` ("YYYY-MM-DD"). */
+export function istRange(from: string, to: string): { from: Date; to: Date } {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  return { from: istMidnight(fy, fm - 1, fd), to: new Date(istMidnight(ty, tm - 1, td + 1).getTime() - 1) };
+}
+
 /** "YYYY-MM-DD" in India time. */
 export function istDateKey(d: Date = new Date()): string {
   return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);

@@ -5,21 +5,28 @@ import { Button } from "@/components/ui/button";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { usePendingNav } from "@/components/dashboard/pending-nav";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const PERIOD_KEYS = ["month", "from", "to", "page"];
+const PERIOD_KEYS = ["month", "year", "view", "from", "to", "page"];
+const MODES = [
+  { mode: "month", label: "Month" },
+  { mode: "year", label: "Year" },
+  { mode: "all", label: "All time" },
+] as const;
 
-/** One compact row: ‹ Month › · Custom range. */
+/** Month | Year | All time, arrows to step through them, and a custom range. */
 export function PeriodPicker({
   mode,
   month,
+  year,
   from,
   to,
 }: {
-  mode: "month" | "range";
+  mode: "month" | "year" | "all" | "range";
   month: string;
+  year: string;
   from: string;
   to: string;
 }) {
@@ -31,6 +38,7 @@ export function PeriodPicker({
   const now = new Date();
   const thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
   const inRange = mode === "range";
+  const thisYear = String(now.getFullYear());
 
   /** Navigate with a new period, keeping other filters (type, search, categories). */
   const go = (period: Record<string, string>) => {
@@ -43,6 +51,15 @@ export function PeriodPicker({
   const shiftMonth = (delta: number) => {
     const d = new Date(y, m - 1 + delta, 1);
     go({ month: `${d.getFullYear()}-${pad(d.getMonth() + 1)}` });
+  };
+  const byYear = mode === "year";
+  const atLatest = byYear ? year >= thisYear : month >= thisMonth;
+  const step = (delta: number) => (byYear ? go({ year: String(Number(year) + delta) }) : shiftMonth(delta));
+  const choose = (next: (typeof MODES)[number]["mode"]) => {
+    if (next === "month") go({});
+    else if (next === "all") go({ view: "all" });
+    // The year of the month being looked at.
+    else go({ year: mode === "month" ? month.slice(0, 4) : thisYear });
   };
   const daysBack = (n: number) => {
     const start = new Date();
@@ -60,28 +77,50 @@ export function PeriodPicker({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className={`flex items-center gap-1 ${inRange ? "opacity-60" : ""}`}>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          aria-label="Previous month"
-          onClick={() => shiftMonth(-1)}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <MonthPicker value={month} max={thisMonth} onChange={(v) => go({ month: v })} />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          aria-label="Next month"
-          disabled={!inRange && month >= thisMonth}
-          onClick={() => shiftMonth(1)}
-        >
-          <ChevronRight className="h-4 w-4" />
-        </Button>
+      <div className="flex rounded-full bg-muted p-1 text-xs font-medium">
+        {MODES.map((m) => (
+          <button
+            key={m.mode}
+            type="button"
+            aria-pressed={mode === m.mode}
+            onClick={() => choose(m.mode)}
+            className={`rounded-full px-3 py-1.5 transition-colors ${
+              mode === m.mode ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+            }`}
+          >
+            {m.label}
+          </button>
+        ))}
       </div>
+
+      {(mode === "month" || byYear) && (
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            aria-label={byYear ? "Previous year" : "Previous month"}
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          {byYear ? (
+            <span className="min-w-14 text-center text-sm font-medium">{year}</span>
+          ) : (
+            <MonthPicker value={month} max={thisMonth} onChange={(v) => go({ month: v })} />
+          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            aria-label={byYear ? "Next year" : "Next month"}
+            disabled={atLatest}
+            onClick={() => step(1)}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
 
       <DateRangePicker
         key={inRange ? `${from}_${to}` : "none"}
@@ -93,16 +132,6 @@ export function PeriodPicker({
         active={inRange}
         disableFuture
       />
-      {inRange && (
-        <Button variant="ghost" size="sm" className="h-9 gap-1" onClick={() => go({})}>
-          <X className="h-3.5 w-3.5" /> Back to this month
-        </Button>
-      )}
-      {!inRange && month !== thisMonth && (
-        <Button variant="ghost" size="sm" className="h-9" onClick={() => go({})}>
-          This month
-        </Button>
-      )}
     </div>
   );
 }

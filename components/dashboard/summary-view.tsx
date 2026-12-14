@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { PeriodSummary } from "@/lib/period-summary";
 import { formatINR } from "@/lib/finance";
+import { IST_TIMEZONE } from "@/lib/time";
 import { CategoryIcon } from "@/components/category-icon";
 import { CategoryDrilldown } from "@/components/dashboard/category-drilldown";
 import { PeriodChart } from "@/components/dashboard/period-chart";
@@ -33,7 +34,12 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
 
 export function SummaryView({ s }: { s: PeriodSummary }) {
   const fmtDate = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: IST_TIMEZONE,
+    });
 
   if (s.txCount === 0 && s.owed.entries === 0) {
     return (
@@ -54,6 +60,7 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
       {/* Headline numbers */}
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatTile
+          stack
           hero
           icon={Receipt}
           label="Spent"
@@ -61,24 +68,26 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           sub={<Change now={s.expense} before={s.prev.expense} goodWhenUp={false} onHero />}
         />
         <StatTile
+          stack
           icon={Wallet}
           label="Income"
           value={formatINR(s.income)}
           sub={<Change now={s.income} before={s.prev.income} goodWhenUp />}
         />
         <StatTile
+          stack
           icon={Scale}
           label="Net"
           tone={s.net >= 0 ? "good" : "bad"}
           value={`${s.net < 0 ? "−" : ""}${formatINR(Math.abs(s.net))}`}
           sub={s.savingsRate !== null ? `Saved ${s.savingsRate}% of income` : undefined}
         />
-        <StatTile icon={CalendarDays} label="Average a day" value={formatINR(s.avgPerDay)} sub="Spending" />
+        <StatTile stack icon={CalendarDays} label="Average a day" value={formatINR(s.avgPerDay)} sub="Spending" />
       </div>
 
       {/* Over time */}
       <Card>
-        <PeriodChart data={s.series} title={s.seriesUnit === "day" ? "Day by day" : "Month by month"} />
+        <PeriodChart data={s.series} title={`${{ day: "Day by day", month: "Month by month", year: "Year by year" }[s.seriesUnit]}`} />
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -115,6 +124,21 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
         </Card>
 
         <div className="space-y-4">
+          {s.payees.length > 0 && (
+            <Card className="space-y-2.5">
+              <h2 className="text-base font-medium">Paid the most</h2>
+              {s.payees.map((p) => (
+                <div key={p.name} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-baseline gap-2">
+                    <span className="truncate">{p.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">×{p.count}</span>
+                  </span>
+                  <span className="shrink-0 font-mono">{formatINR(p.amount)}</span>
+                </div>
+              ))}
+            </Card>
+          )}
+
           {/* Biggest expenses */}
           <Card className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -131,7 +155,7 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
                   <span className="min-w-0">
                     <span className="block truncate">{t.note}</span>
                     <span className="text-xs text-muted-foreground capitalize">
-                      {t.category} · {new Date(t.dateISO).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                      {t.category} · {fmtDate(t.dateISO)}
                     </span>
                   </span>
                   <span className="shrink-0 font-mono">{formatINR(t.amount)}</span>
