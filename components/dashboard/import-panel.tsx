@@ -438,6 +438,31 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
     }
   };
 
+  /** Closes a file that has been dealt with, so the page is ready for the next. */
+  const complete = async () => {
+    if (!draft) return;
+    const left = months.filter((m) => !draft.done.includes(m)).length;
+    if (
+      left &&
+      !confirm(
+        `${left} ${left === 1 ? "month isn't" : "months aren't"} imported from "${draft.fileName}". Mark it complete anyway? What you already imported stays.`
+      )
+    ) {
+      return;
+    }
+    setBusy("Finishing…");
+    setError(null);
+    try {
+      unwrap(await discardDraft());
+      await reload();
+      setNotice("Import marked complete. You can upload another file.");
+    } catch (err) {
+      setError(reason(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   /* ── The month on screen ──────────────────────────────────────── */
 
   const done = draft?.done ?? [];
@@ -727,7 +752,7 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
           {error}
         </p>
       )}
-      {notice && stage === "review" && (
+      {notice && (stage === "review" || stage === "idle") && (
         <p role="status" className="flex items-center gap-2 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-primary">
           <Check className="h-4 w-4 shrink-0" /> {notice}
         </p>
@@ -787,6 +812,11 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
               {draft.fileName} · {done.filter((m) => months.includes(m)).length} of {months.length} months done
             </p>
             <div className="flex shrink-0 gap-1">
+              {remaining.length > 0 && (
+                <Button size="sm" variant="ghost" className="gap-1.5" onClick={complete} disabled={!!busy}>
+                  <Check className="h-4 w-4" /> Mark complete
+                </Button>
+              )}
               <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => input.current?.click()} disabled={!!busy}>
                 <FileUp className="h-4 w-4" /> New file
               </Button>
@@ -976,7 +1006,11 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
           )}
 
           <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-border/60 bg-card p-3 shadow-(--card-shadow) md:bottom-4">
-            {remaining.length > 1 ? (
+            {!remaining.length ? (
+              <p className="flex items-center gap-2 pl-1 text-sm text-primary">
+                <Check className="h-4 w-4 shrink-0" /> All months imported
+              </p>
+            ) : remaining.length > 1 ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -989,9 +1023,23 @@ export function ImportPanel({ categories, batches }: { categories: string[]; bat
             ) : (
               <span />
             )}
-            <Button onClick={() => tryImport([month])} disabled={!!busy || (done.includes(month) && !selected)}>
-              {selected ? `Import ${monthName(month, "short")} (${count(selected)})` : done.includes(month) ? "Imported" : "Mark month done"}
-            </Button>
+            <div className="ml-auto flex gap-2">
+              {/* With everything imported, finishing is the next step; rows ticked since can still go in. */}
+              {(remaining.length > 0 || selected > 0) && (
+                <Button
+                  variant={remaining.length ? "default" : "outline"}
+                  onClick={() => tryImport([month])}
+                  disabled={!!busy || (done.includes(month) && !selected)}
+                >
+                  {selected ? `Import ${monthName(month, "short")} (${count(selected)})` : done.includes(month) ? "Imported" : "Mark month done"}
+                </Button>
+              )}
+              {!remaining.length && (
+                <Button onClick={complete} disabled={!!busy}>
+                  Mark import complete
+                </Button>
+              )}
+            </div>
           </div>
         </>
       )}
