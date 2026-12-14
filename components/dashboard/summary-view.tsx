@@ -90,7 +90,8 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
         <PeriodChart data={s.series} title={`${{ day: "Day by day", month: "Month by month", year: "Year by year" }[s.seriesUnit]}`} />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* grid-cols-1: without it, one long name widens the whole page on a phone. */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Where it went */}
         <Card className="space-y-1">
           <div className="flex items-baseline justify-between gap-2">
@@ -123,7 +124,7 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           )}
         </Card>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {s.payees.length > 0 && (
             <Card className="space-y-2.5">
               <h2 className="text-base font-medium">Paid the most</h2>
