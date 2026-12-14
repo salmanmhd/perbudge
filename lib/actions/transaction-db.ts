@@ -17,6 +17,8 @@ export async function createTransaction(data: {
   counterparty?: string;
   isRecurring: boolean;
   date?: string;
+  /** Made by the form, so a retry after a lost reply doesn't save it twice. */
+  clientId?: string;
 }) {
   try {
     const userObjectId = await ensureUserInDb();
@@ -45,6 +47,7 @@ export async function createTransaction(data: {
       counterparty: data.counterparty,
       isRecurring: data.isRecurring,
       date: data.date ? new Date(data.date) : new Date(),
+      importKey: data.clientId ? `offline:${String(data.clientId).slice(0, 60)}` : undefined,
     });
 
     revalidatePath("/dashboard");

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Offline · Perbudge</title>
+<style>
+  :root { --bg:#f4f8f8; --card:#fff; --text:#10201d; --dim:#5b6b68; --line:#d9e4e2; --accent:#1f6b60; --on:#fff; }
+  :root.dark { --bg:#08100f; --card:#141f1e; --text:#eaf2f0; --dim:#94a6a2; --line:#26383a; --accent:#4fbdaa; --on:#05201b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text);
+    padding:max(20px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom)); }
+  main { max-width:420px; margin:0 auto; display:grid; gap:14px; }
+  header { display:flex; align-items:center; gap:12px; }
+  h1 { font-size:20px; margin:0; }
+  h2 { font-size:15px; margin:0; }
+  p { margin:0; color:var(--dim); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:16px; display:grid; gap:12px; }
+  label { display:grid; gap:4px; font-size:13px; color:var(--dim); min-width:0; }
+  input, select { width:100%; min-width:0; font:inherit; font-size:16px; color:var(--text); background:var(--bg);
+    border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { font:inherit; font-weight:600; font-size:15px; border-radius:999px; border:1px solid var(--line);
+    background:transparent; color:var(--text); padding:11px 16px; cursor:pointer; }
+  button.main { background:var(--accent); border-color:var(--accent); color:var(--on); }
+  button.small { font-size:12px; padding:5px 10px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+  li { display:flex; align-items:center; gap:10px; font-size:14px; }
+  li span:first-child { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li small { display:block; color:var(--dim); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#1F6B60"/><rect x="13" y="11" width="8.5" height="26" rx="4.25" fill="#fff"/><path d="M24 11H25A10.5 10.5 0 0 1 25 32H24Z" fill="#8FE3C8"/></svg>
+    <div>
+      <h1>You're offline</h1>
+      <p id="status">Perbudge can't be reached right now.</p>
+    </div>
+  </header>
+
+  <button id="retry" type="button">Try again</button>
+
+  <p id="unready" hidden>Open Perbudge once while connected, and you'll be able to add entries here.</p>
+
+  <form id="form" class="card" hidden>
+    <h2>Add it now, upload it later</h2>
+    <div class="row">
+      <label>Type
+        <select name="type">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+          <option value="transfer">Transfer</option>
+        </select>
+      </label>
+      <label>Amount (₹)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+    </div>
+    <label>Description<input name="note" maxlength="120" placeholder="Milk, petrol, rent" required></label>
+    <label>Category<select name="category" required></select></label>
+    <div class="row">
+      <label>Date<input name="date" type="date" required></label>
+      <label>Paid with
+        <select name="paymentMode">
+          <option value="cash">Cash / UPI</option>
+          <option value="credit_card">Credit card</option>
+        </select>
+      </label>
+    </div>
+    <button class="main" type="submit">Save on this phone</button>
+    <p id="saved" role="status"></p>
+  </form>
+
+  <section id="waiting" class="card" hidden>
+    <h2>Waiting to upload</h2>
+    <ul id="list"></ul>
+  </section>
+</main>
+
+<script>
+  // The same keys as lib/offline/outbox.ts: change both.
+  var OUTBOX = "perbudge:outbox";
+  var DEVICE = "perbudge:offline";
+
+  function read(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+  }
+  var theme = localStorage.getItem("theme");
+  if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+    document.documentElement.className = "dark";
+  }
+
+  var device = read(DEVICE, null);
+  var form = document.getElementById("form");
+  var today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+  function fillCategories() {
+    var names = device.categories[form.type.value === "income" ? "income" : "expense"];
+    form.category.replaceChildren.apply(form.category, names.map(function (n) { return new Option(n, n); }));
+  }
+
+  function render() {
+    var mine = read(OUTBOX, []).filter(function (e) { return device && e.owner === device.owner; });
+    document.getElementById("waiting").hidden = !mine.length;
+    document.getElementById("list").replaceChildren.apply(
+      document.getElementById("list"),
+      mine.slice().reverse().map(function (e) {
+        var item = document.createElement("li");
+        var name = document.createElement("span");
+        name.textContent = e.note;
+        var meta = document.createElement("small");
+        meta.textContent = e.category + " · " + e.date;
+        name.appendChild(meta);
+        var amount = document.createElement("span");
+        amount.textContent = (e.type === "income" ? "+" : "") + "₹" + e.amount.toLocaleString("en-IN");
+        var remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "small";
+        remove.textContent = "Remove";
+        remove.onclick = function () {
+          if (!confirm("Remove this entry? It hasn't been uploaded.")) return;
+          localStorage.setItem(OUTBOX, JSON.stringify(read(OUTBOX, []).filter(function (x) { return x.id !== e.id; })));
+          render();
+        };
+        item.append(name, amount, remove);
+        return item;
+      })
+    );
+  }
+
+  if (device) {
+    form.hidden = false;
+    form.date.value = today;
+    form.date.max = today;
+    fillCategories();
+    form.type.onchange = fillCategories;
+    form.onsubmit = function (event) {
+      event.preventDefault();
+      var amount = Math.round(Number(form.amount.value) * 100) / 100;
+      var note = form.note.value.trim();
+      if (!(amount > 0) || !note) return;
+      var id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+      var entry = { id: id, owner: device.owner, amount: amount, note: note, type: form.type.value,
+        category: form.category.value, date: form.date.value, paymentMode: form.paymentMode.value };
+      localStorage.setItem(OUTBOX, JSON.stringify(read(OUTBOX, []).concat(entry)));
+      form.amount.value = "";
+      form.note.value = "";
+      document.getElementById("saved").textContent = "Saved. It uploads when you're back online.";
+      form.amount.focus();
+      render();
+    };
+  } else {
+    document.getElementById("unready").hidden = false;
+  }
+  render();
+
+  document.getElementById("retry").onclick = function () { location.reload(); };
+  addEventListener("online", function () {
+    var waiting = document.getElementById("status");
+    waiting.textContent = "Your connection is back. Tap Try again to open Perbudge.";
+  });
+</script>
+</body>
+</html>

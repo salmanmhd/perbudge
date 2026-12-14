@@ -190,6 +190,14 @@
   }
 }
 
+/* Touch screens get the app's own pull to refresh, not the browser's as well. */
+@media (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+}
+
 @layer utilities {
   /* Keeps the phone tab bar clear of the home indicator in the installed app. */
   .pb-safe {

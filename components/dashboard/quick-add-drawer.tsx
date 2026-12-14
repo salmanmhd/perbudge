@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createTransaction } from "@/lib/actions/transaction-db";
+import { newEntryId, queueEntry, readDevice } from "@/lib/offline/outbox";
 import { getAccounts, type AccountView } from "@/lib/actions/accounts";
 import { parseTransactionNLP } from "@/app/actions/transaction";
 import { categoriesForType } from "@/lib/categories";
@@ -79,6 +80,8 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   // Filled by the AI parser; there are no manual fields for these.
   const [aiExtras, setAiExtras] = useState({ counterparty: "", isRecurring: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** The last entry is waiting on this device for a connection. */
+  const [keptOffline, setKeptOffline] = useState(false);
 
   // Lazily load the user's credit cards the first time a card is chosen.
   useEffect(() => {
@@ -170,8 +173,9 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       return;
     }
     setIsSubmitting(true);
+    setKeptOffline(false);
 
-    const result = await createTransaction({
+    const entry = {
       amount: parseFloat(amount),
       category,
       type,
@@ -181,7 +185,25 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       counterparty: aiExtras.counterparty || undefined,
       isRecurring: aiExtras.isRecurring,
       date,
-    });
+    };
+    const id = newEntryId();
+
+    let result;
+    try {
+      result = await createTransaction({ ...entry, clientId: id });
+    } catch {
+      // The server couldn't be reached: keep it here and upload it later.
+      const owner = readDevice()?.owner;
+      if (!owner) {
+        alert("No connection, and this device isn't ready to save offline yet.");
+        setIsSubmitting(false);
+        return;
+      }
+      queueEntry({ ...entry, id, owner });
+      setKeptOffline(true);
+      setStep("success");
+      return;
+    }
 
     if (result.success) {
       setStep("success");
@@ -588,10 +610,13 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
           <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center mb-4 animate-in zoom-in duration-500">
             <Check className="h-8 w-8 text-emerald-500" />
           </div>
-          <h3 className="text-xl font-semibold">Saved!</h3>
+          <h3 className="text-xl font-semibold">{keptOffline ? "Saved on this phone" : "Saved!"}</h3>
           <p className="text-muted-foreground text-sm mt-1">
             ₹{parseFloat(amount).toLocaleString("en-IN")} • {category}
           </p>
+          {keptOffline && (
+            <p className="text-muted-foreground text-xs mt-1">No connection. It uploads when you&apos;re back online.</p>
+          )}
           <div className="flex gap-3 mt-6">
             <Button variant="outline" onClick={handleClose} className="rounded-xl">
               Done

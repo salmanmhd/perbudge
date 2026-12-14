@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Trash2, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
+import { SwipeRow } from "@/components/dashboard/swipe-row";
 import { deleteTransaction } from "@/lib/actions/transaction-list";
 import { usePathname, useRouter } from "next/navigation";
 import { usePendingNav } from "@/components/dashboard/pending-nav";
@@ -55,7 +56,7 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
   const nav = usePendingNav();
   const categories = useCategories();
   const [isPending, startTransition] = useTransition();
-  // On phones the actions appear for the row that was tapped.
+  // On phones the actions appear for the row that was swiped or tapped.
   const [openId, setOpenId] = useState<string | null>(null);
 
   const handleDelete = (id: string) => {
@@ -155,9 +156,14 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                   </>
                 );
                 return (
-                  <li key={tx._id} className={cn("group rounded-2xl transition-colors hover:bg-muted/60", open && "bg-muted/60")}>
+                  <li key={tx._id}>
+                    <SwipeRow
+                      open={open}
+                      onOpenChange={(next) => setOpenId(next ? tx._id : null)}
+                      actions={actions}
+                      className={cn("group rounded-2xl transition-colors hover:bg-muted/60", open && "bg-muted/60")}
+                    >
                     <div
-                      onClick={() => setOpenId(open ? null : tx._id)}
                       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 md:grid-cols-[minmax(0,26rem)_8rem_minmax(0,1fr)_auto] md:gap-5"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -216,7 +222,7 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                         {actions}
                       </div>
                     </div>
-                    {open && <div className="flex justify-end gap-1 px-3 pb-2 md:hidden">{actions}</div>}
+                    </SwipeRow>
                   </li>
                 );
               })}
