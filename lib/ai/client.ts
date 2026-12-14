@@ -1,9 +1,13 @@
 /** The one place that talks to Gemini: model fallback, timeouts, JSON. */
 import {
+  FunctionCallingConfigMode,
   GoogleGenAI,
   ThinkingLevel,
   type Content,
+  type FunctionCall,
+  type FunctionDeclaration,
   type GenerateContentConfig,
+  type Part,
   type Schema,
 } from "@google/genai";
 import { errorMessage } from "@/lib/errors";
@@ -21,12 +25,45 @@ function getClient(): GoogleGenAI | null {
   return cachedClient.ai;
 }
 
+/** Things the model may ask the app to look up while answering. Read-only. */
+export interface Toolbox {
+  declarations: FunctionDeclaration[];
+  call: (name: string, args: Record<string, unknown>) => Promise<object>;
+}
+
 export interface GenerateOptions {
   system: string;
   /** "fast" for extraction and one-liners, where latency matters most. */
   speed?: "fast" | "thorough";
   /** Shown to the user when every model fails for an unremarkable reason. */
   fallbackError?: string;
+  tools?: Toolbox;
+}
+
+/** Rounds of lookups before the model has to answer. Each one is a request. */
+const MAX_TOOL_ROUNDS = 2;
+
+function toolConfig(tools: Toolbox | undefined, round: number): GenerateContentConfig {
+  if (!tools) return {};
+  return {
+    tools: [{ functionDeclarations: tools.declarations }],
+    ...(round >= MAX_TOOL_ROUNDS && {
+      toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.NONE } },
+    }),
+  };
+}
+
+async function runTools(tools: Toolbox, calls: FunctionCall[]): Promise<Content> {
+  const parts = await Promise.all(
+    calls.map(async ({ id, name = "", args = {} }) => {
+      const response = await tools.call(name, args).catch((err) => {
+        console.error(`[ai] ${name} failed:`, err);
+        return { error: "The lookup failed." };
+      });
+      return { functionResponse: { id, name, response: response as Record<string, unknown> } };
+    })
+  );
+  return { role: "user", parts };
 }
 
 export type AiResult<T> =
@@ -53,18 +90,28 @@ async function run<T>(
 
   for (const model of MODEL_CHAIN) {
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          ...extra,
-          systemInstruction: options.system,
-          thinkingConfig: { thinkingLevel: fast ? ThinkingLevel.LOW : ThinkingLevel.MEDIUM },
-          // Only to get past a hung model. Kept generous: a slow reply at busy
-          // times is still better than none.
-          abortSignal: AbortSignal.timeout(fast ? 25_000 : 45_000),
-        },
-      });
+      let history: Content[] =
+        typeof contents === "string" ? [{ role: "user", parts: [{ text: contents }] }] : contents;
+      let response;
+      for (let round = 0; ; round++) {
+        response = await ai.models.generateContent({
+          model,
+          contents: history,
+          config: {
+            ...extra,
+            ...toolConfig(options.tools, round),
+            systemInstruction: options.system,
+            thinkingConfig: { thinkingLevel: fast ? ThinkingLevel.LOW : ThinkingLevel.MEDIUM },
+            // Only to get past a hung model. Kept generous: a slow reply at busy
+            // times is still better than none.
+            abortSignal: AbortSignal.timeout(fast ? 25_000 : 45_000),
+          },
+        });
+        const calls = response.functionCalls;
+        const asked = response.candidates?.[0]?.content;
+        if (!options.tools || !calls?.length || !asked || round >= MAX_TOOL_ROUNDS) break;
+        history = [...history, asked, await runTools(options.tools, calls)];
+      }
       const text = response.text?.trim();
       if (!text) throw new Error("Empty response");
       return { success: true, data: read(text), modelUsed: model };
@@ -127,37 +174,57 @@ export async function streamText(
       timer = setTimeout(() => idle.abort(), STREAM_IDLE_MS);
     };
 
-    try {
-      const response = await ai.models.generateContentStream({
-        model,
-        contents,
-        config: {
-          systemInstruction: options.system,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
-          abortSignal: options.signal ? AbortSignal.any([idle.signal, options.signal]) : idle.signal,
-        },
-      });
+    /** The answer's text, running any lookups the model asks for on the way. */
+    async function* answer(ai: GoogleGenAI) {
+      let history = contents;
+      for (let round = 0; ; round++) {
+        const response = await ai.models.generateContentStream({
+          model,
+          contents: history,
+          config: {
+            ...toolConfig(options.tools, round),
+            systemInstruction: options.system,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM },
+            abortSignal: options.signal ? AbortSignal.any([idle.signal, options.signal]) : idle.signal,
+          },
+        });
 
-      let first = "";
-      while (!first) {
-        const next = await response.next();
-        if (next.done) throw new Error("Empty response");
-        first = next.value.text ?? "";
-      }
-
-      async function* rest() {
-        try {
-          yield first;
-          for await (const chunk of response) {
-            keepAlive();
-            if (chunk.text) yield chunk.text;
+        // Kept whole: the model needs its own parts back, signatures included.
+        const parts: Part[] = [];
+        const calls: FunctionCall[] = [];
+        let said = false;
+        for await (const chunk of response) {
+          keepAlive();
+          for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+            parts.push(part);
+            if (part.functionCall) calls.push(part.functionCall);
+            else if (part.text && !part.thought) {
+              said = true;
+              yield part.text;
+            }
           }
+        }
+        if (!options.tools || !calls.length || round >= MAX_TOOL_ROUNDS) return;
+        if (said) yield "\n\n";
+        history = [...history, { role: "model", parts }, await runTools(options.tools, calls)];
+        keepAlive();
+      }
+    }
+
+    try {
+      const text = answer(ai);
+      const first = await text.next();
+      if (first.done) throw new Error("Empty response");
+
+      async function* rest(start: string) {
+        try {
+          yield start;
+          yield* text;
         } finally {
           clearTimeout(timer);
         }
       }
-      keepAlive();
-      return { success: true, stream: rest() };
+      return { success: true, stream: rest(first.value) };
     } catch (err) {
       clearTimeout(timer);
       lastError = err;

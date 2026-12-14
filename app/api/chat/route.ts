@@ -1,7 +1,9 @@
 import type { Content } from "@google/genai";
 import { auth } from "@clerk/nextjs/server";
+import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import { buildAiContext } from "@/lib/actions/finance-snapshot";
 import { streamText } from "@/lib/ai/client";
+import { moneyTools, yearOverview } from "@/lib/ai/money-lookup";
 import { chatSystem } from "@/lib/ai/prompts";
 
 export const maxDuration = 60;
@@ -31,10 +33,15 @@ export async function POST(request: Request) {
   if (!contents.length) return reply("Ask me something about your money.", 400);
 
   try {
-    const context = (await buildAiContext()) || "Nothing has been recorded yet.";
+    const user = await ensureUserInDb();
+    if (!user) return reply("Please sign in again.", 401);
+    const context =
+      [await buildAiContext(), await yearOverview(user)].filter(Boolean).join("\n\n") ||
+      "Nothing has been recorded yet.";
     const stop = new AbortController();
     const result = await streamText(contents, {
       system: chatSystem(context),
+      tools: moneyTools(user),
       signal: AbortSignal.any([request.signal, stop.signal]),
     });
     if (!result.success) return reply(result.error, 502);

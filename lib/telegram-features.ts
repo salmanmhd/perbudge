@@ -20,6 +20,7 @@ import {
 } from "@/lib/finance";
 import { computeSnapshotForUser, formatSnapshotContext } from "@/lib/actions/finance-snapshot";
 import { generateText } from "@/lib/ai/client";
+import { moneyTools, yearOverview } from "@/lib/ai/money-lookup";
 import { AI_NAME } from "@/lib/ai/persona";
 import { telegramSystem } from "@/lib/ai/prompts";
 import { istMonthStart, istParts, IST_TIMEZONE } from "@/lib/time";
@@ -166,8 +167,10 @@ async function budgetText(user: TgUser): Promise<string> {
 
 async function askAi(user: TgUser, question: string): Promise<string> {
   const snapshot = await computeSnapshotForUser(user._id, user);
+  const overview = await yearOverview(user._id);
   const res = await generateText(question.slice(0, 500), {
-    system: telegramSystem(formatSnapshotContext(snapshot)),
+    system: telegramSystem([formatSnapshotContext(snapshot), overview].filter(Boolean).join("\n\n")),
+    tools: moneyTools(user._id),
     speed: "fast",
   });
   return res.success ? res.data : `${AI_NAME} is unavailable right now. Try again in a bit.`;
