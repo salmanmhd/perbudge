@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { SwipeRow } from "@/components/dashboard/swipe-row";
@@ -100,25 +101,33 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
 
   return (
     <div className="space-y-3">
-      <label className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
-        Sort by
-        <select
+      <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+        <span id="sort-label">Sort by</span>
+        <Select
           value={`${sort.key}:${sort.dir}`}
-          onChange={(e) => {
-            const [key, dir] = e.target.value.split(":");
+          onValueChange={(v) => {
+            const [key, dir] = v.split(":");
             go({ sort: key, dir, page: null });
           }}
-          className="rounded-full border border-border bg-card px-3 py-1.5 text-foreground"
         >
-          {Object.keys(TRANSACTION_SORTS).flatMap((key) =>
-            (["desc", "asc"] as const).map((dir) => (
-              <option key={`${key}:${dir}`} value={`${key}:${dir}`}>
-                {sortName(key, dir)}
-              </option>
-            ))
-          )}
-        </select>
-      </label>
+          <SelectTrigger
+            size="sm"
+            aria-labelledby="sort-label"
+            className="w-auto rounded-full bg-card px-3 text-foreground"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            {Object.keys(TRANSACTION_SORTS).flatMap((key) =>
+              (["desc", "asc"] as const).map((dir) => (
+                <SelectItem key={`${key}:${dir}`} value={`${key}:${dir}`}>
+                  {sortName(key, dir)}
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
 
       {groups.map((group, g) => {
         // A day cut off by paging has no honest total, so it shows none.

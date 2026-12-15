@@ -25,6 +25,8 @@ function PopoverContent({
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content
         data-slot="popover-content"
+        // Inside a bottom sheet, vaul would otherwise grab the touch as a drag.
+        data-vaul-no-drag=""
         align={align}
         sideOffset={sideOffset}
         className={cn(
