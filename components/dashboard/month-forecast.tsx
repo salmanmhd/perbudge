@@ -6,13 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FormSelect } from "@/components/ui/form-select";
 import { updateBudgetPlan, type BudgetPlan, type ForecastDue } from "@/lib/actions/budget";
 import { formatINR, sanitizeAmountInput } from "@/lib/finance";
 import {
@@ -189,19 +183,16 @@ function ForecastExplorer({
             <label htmlFor="fc-month" className="text-sm font-medium">
               Month
             </label>
-            <Select value={String(offset)} onValueChange={(v) => chooseMonth(Number(v))}>
-              <SelectTrigger id="fc-month" className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: MONTHS_AHEAD + 1 }, (_, i) => (
-                  <SelectItem key={i} value={String(i)}>
-                    {monthName(i)}
-                    {i === 0 ? " (this month)" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FormSelect
+              id="fc-month"
+              value={String(offset)}
+              onValueChange={(v) => chooseMonth(Number(v))}
+              options={Array.from({ length: MONTHS_AHEAD + 1 }, (_, i) => ({
+                value: String(i),
+                label: `${monthName(i)}${i === 0 ? " (this month)" : ""}`,
+              }))}
+              className="h-11"
+            />
           </div>
 
           <ForecastBody
@@ -218,20 +209,18 @@ function ForecastExplorer({
             <p className="text-sm font-medium">What if… (not saved to your account)</p>
             {extras.map((x, i) => (
               <div key={i} className="flex items-center gap-2">
-                <Select
+                <FormSelect
+                  aria-label="In or out"
                   value={x.kind}
                   onValueChange={(v) =>
                     saveExtras(extras.map((y, j) => (j === i ? { ...y, kind: v as Extra["kind"] } : y)))
                   }
-                >
-                  <SelectTrigger aria-label="In or out" className="w-[110px] shrink-0">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="out">− Spend</SelectItem>
-                    <SelectItem value="in">+ Get</SelectItem>
-                  </SelectContent>
-                </Select>
+                  options={[
+                    { value: "out", label: "− Spend" },
+                    { value: "in", label: "+ Get" },
+                  ]}
+                  className="w-[110px] shrink-0"
+                />
                 <Input
                   value={x.label}
                   onChange={(e) =>

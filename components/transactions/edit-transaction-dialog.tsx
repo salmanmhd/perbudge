@@ -8,13 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FormSelect } from "@/components/ui/form-select";
 import { useCategories } from "@/components/categories/categories-provider";
 import { categoriesForType, findCategory } from "@/lib/categories";
 import { updateTransaction } from "@/lib/actions/transaction-db";
@@ -184,18 +178,14 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
 
       <div className="space-y-1.5">
         <Label htmlFor="edit-category">Category</Label>
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger id="edit-category" className="h-11">
-            <SelectValue placeholder="Pick a category" />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((c) => (
-              <SelectItem key={c.id} value={c.label}>
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FormSelect
+          id="edit-category"
+          value={category}
+          onValueChange={setCategory}
+          options={options.map((c) => ({ value: c.label, label: c.label }))}
+          placeholder="Pick a category"
+          className="h-11"
+        />
       </div>
 
       <div className="space-y-1.5">
@@ -219,15 +209,16 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-mode">Paid with</Label>
-          <Select value={paymentMode} onValueChange={(v) => setPaymentMode(v as PayMode)}>
-            <SelectTrigger id="edit-mode" className="h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="cash">Cash / UPI</SelectItem>
-              <SelectItem value="credit_card">Credit card</SelectItem>
-            </SelectContent>
-          </Select>
+          <FormSelect
+            id="edit-mode"
+            value={paymentMode}
+            onValueChange={(v) => setPaymentMode(v as PayMode)}
+            options={[
+              { value: "cash", label: "Cash / UPI" },
+              { value: "credit_card", label: "Credit card" },
+            ]}
+            className="h-11"
+          />
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 interface DatePickerProps {
   /** ISO date string (yyyy-MM-dd) */
@@ -47,7 +48,29 @@ export function DatePicker({
   id,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false);
+  const touch = useMediaQuery("(pointer: coarse)");
   const selected = toDate(value);
+
+  // Touch screens get the phone's own date picker: a calendar popup inside a
+  // bottom sheet can lose the tap to the sheet.
+  if (touch) {
+    return (
+      <div className="relative">
+        <CalendarIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="date"
+          id={id}
+          value={value ?? ""}
+          max={disableFuture ? toISO(new Date()) : undefined}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+          className={cn(
+            "h-11 w-full rounded-xl border border-input bg-transparent pl-9 pr-3 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30",
+            className
+          )}
+        />
+      </div>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
