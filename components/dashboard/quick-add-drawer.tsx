@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createTransaction } from "@/lib/actions/transaction-db";
 import { newEntryId, queueEntry, readDevice } from "@/lib/offline/outbox";
-import { getAccounts, type AccountView } from "@/lib/actions/accounts";
+import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
 import { parseTransactionNLP } from "@/app/actions/transaction";
 import { categoriesForType } from "@/lib/categories";
 import { useCategories } from "@/components/categories/categories-provider";
@@ -72,7 +72,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   const [category, setCategory] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [accountId, setAccountId] = useState<string>("");
-  const [cards, setCards] = useState<AccountView[]>([]);
+  const [cards, setCards] = useState<CardOption[]>([]);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState(false);
   const noteRef = useRef<HTMLInputElement>(null);
@@ -83,13 +83,21 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   /** The last entry is waiting on this device for a connection. */
   const [keptOffline, setKeptOffline] = useState(false);
 
-  // Lazily load the user's credit cards the first time a card is chosen.
+  // Load the user's credit cards the first time a card is chosen, and start on
+  // the default one. The picker below can still switch.
   useEffect(() => {
-    if (paymentMode === "credit_card" && cards.length === 0) {
-      getAccounts().then((accs) =>
-        setCards(accs.filter((a) => a.type === "credit_card"))
+    if (paymentMode !== "credit_card" || cards.length > 0) return;
+    let live = true;
+    getCreditCards().then((list) => {
+      if (!live) return;
+      setCards(list);
+      setAccountId((current) =>
+        list.some((c) => c._id === current) ? current : (list.find((c) => c.isDefault) ?? list[0])?._id ?? ""
       );
-    }
+    });
+    return () => {
+      live = false;
+    };
   }, [paymentMode, cards.length]);
 
   // ── NLP State ──
@@ -528,9 +536,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
                   <button
                     key={c._id}
                     type="button"
-                    onClick={() =>
-                      setAccountId((prev) => (prev === c._id ? "" : c._id))
-                    }
+                    onClick={() => setAccountId(c._id)}
                     className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
                       accountId === c._id
                         ? "bg-primary/15 text-primary ring-2 ring-primary"

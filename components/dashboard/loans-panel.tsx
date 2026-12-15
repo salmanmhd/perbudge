@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { FormSelect } from "@/components/ui/form-select";
+import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
 import {
   createLoan,
   updateLoan,
@@ -23,6 +25,7 @@ import {
   Check,
   CalendarClock,
   Pencil,
+  CreditCard,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/dashboard/page-header";
@@ -136,6 +139,11 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
             {loan.emisPaid}/{loan.tenureMonths} paid
             {!isClosed && left > 0 && ` · last EMI ${lastEmi}`}
           </p>
+          {loan.cardName && (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <CreditCard className="h-3 w-3" /> {loan.cardName}
+            </p>
+          )}
         </div>
         <div className="text-right shrink-0">
           <p className="text-lg font-bold font-mono leading-tight">
@@ -307,6 +315,7 @@ function LoanForm({
     tenureMonths: number;
     emisPaid: number;
     dueDay: number;
+    accountId: string | null;
   }) => Promise<{ success: boolean; error?: string }>;
   onDone: () => void;
 }) {
@@ -318,6 +327,17 @@ function LoanForm({
   const [emisPaid, setEmisPaid] = useState(loan ? String(loan.emisPaid) : "");
   const [dueDay, setDueDay] = useState(loan ? String(loan.dueDay) : "");
   const [saving, setSaving] = useState(false);
+  const [cards, setCards] = useState<CardOption[]>([]);
+  // "none" rather than "", which a select option can't hold.
+  const [cardId, setCardId] = useState(loan?.accountId ?? "none");
+
+  useEffect(() => {
+    let live = true;
+    getCreditCards().then((list) => live && setCards(list));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const num = (s: string) => (s ? Number(s) : 0);
   const valid =
@@ -375,6 +395,21 @@ function LoanForm({
           onChange={(v) => setEmisPaid(sanitizeIntInput(v))}
           placeholder="0"
         />
+        {cards.length > 0 && (
+          <div className="space-y-2 col-span-2">
+            <Label htmlFor="ln-card">Charged to</Label>
+            <FormSelect
+              id="ln-card"
+              value={cardId}
+              onValueChange={setCardId}
+              options={[
+                { value: "none", label: "Not on a credit card (bank debit)" },
+                ...cards.map((c) => ({ value: c._id, label: c.last4 ? `${c.name} ·${c.last4}` : c.name })),
+              ]}
+              className="h-11"
+            />
+          </div>
+        )}
         <NumField
           id="ln-principal"
           label="Principal (optional)"
@@ -399,6 +434,7 @@ function LoanForm({
             tenureMonths: num(tenureMonths),
             emisPaid: num(emisPaid),
             dueDay: num(dueDay),
+            accountId: cardId === "none" ? null : cardId,
           });
           if (res.success) {
             onDone();

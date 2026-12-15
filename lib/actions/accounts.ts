@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import Account from "@/lib/models/account";
 import Transaction from "@/lib/models/transaction";
+import Loan from "@/lib/models/loan";
 import type { AccountType } from "@/lib/models/account";
 import { nextDueDate, round2 } from "@/lib/finance";
 import { errorMessage } from "@/lib/errors";
@@ -22,6 +23,9 @@ export interface AccountView {
   cycleSpend?: number;
   utilizationPct?: number;
   nextDueISO?: string;
+  /** Credit cards: monthly total of the active EMIs charged to this card. */
+  emiMonthly?: number;
+  emiCount?: number;
 }
 
 /** Start of the current billing cycle given a billing day-of-month. */
@@ -86,6 +90,15 @@ export async function getAccounts(): Promise<AccountView[]> {
         },
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]);
+
+      const emiAgg = await Loan.aggregate([
+        { $match: { userId: userObjectId, accountId: acc._id, status: "active" } },
+        { $group: { _id: null, total: { $sum: "$emiAmount" }, count: { $sum: 1 } } },
+      ]);
+      if (emiAgg[0]) {
+        base.emiMonthly = emiAgg[0].total;
+        base.emiCount = emiAgg[0].count;
+      }
 
       const cycleSpend = spendAgg[0]?.total || 0;
       base.cycleSpend = cycleSpend;

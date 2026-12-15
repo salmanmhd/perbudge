@@ -15,7 +15,7 @@ import { SpendingTrend } from "@/components/dashboard/spending-trend";
 import { SectionTabs } from "@/components/dashboard/section-tabs";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { formatINR } from "@/lib/finance";
-import { TrendingUp } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 
 export default async function InsightsPage() {
   const [position, spendingInsights, trends, daily, budget, categories] = await Promise.all([
@@ -40,7 +40,7 @@ export default async function InsightsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[880px] space-y-4 p-4 pt-6 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
-      <PageHeader icon={TrendingUp} eyebrow="Insights" title={headline} />
+      <PageHeader icon={Lightbulb} eyebrow="Insights" title={headline} />
 
       {position && position.hasData ? (
         <SectionTabs

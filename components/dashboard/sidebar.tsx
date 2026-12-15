@@ -6,12 +6,12 @@ import { UserButton } from "@clerk/nextjs"
 import { useTheme } from "next-themes"
 import {
   LayoutDashboard,
+  Lightbulb,
   Sparkles,
   PlusCircle,
   List,
   Settings,
   FileUp,
-  MessageSquare,
   Moon,
   Sun,
   CreditCard,
@@ -49,8 +49,8 @@ const MONEY: NavItem[] = [
 ]
 
 const AI: NavItem[] = [
-  { href: "/dashboard/insights", label: "Insights", icon: Sparkles },
-  { href: "/dashboard/ask-ai", label: `Ask ${AI_NAME}`, icon: MessageSquare },
+  { href: "/dashboard/insights", label: "Insights", icon: Lightbulb },
+  { href: "/dashboard/ask-ai", label: `Ask ${AI_NAME}`, icon: Sparkles },
 ]
 
 
@@ -87,7 +87,7 @@ export function DashboardNavigation() {
       <span
         className={
           expandLabel
-            ? "whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100"
+            ? "whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
             : "whitespace-nowrap"
         }
       >
@@ -99,17 +99,17 @@ export function DashboardNavigation() {
   return (
     <>
       {/* ── Desktop Sidebar (Hover Expand) ── */}
-      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden rounded-[2rem] bg-card/90 shadow-(--card-shadow) ring-1 ring-border/70 backdrop-blur-xl transition-[width] duration-300 ease-in-out focus-within:w-60 hover:w-60 md:fixed md:top-3 md:bottom-3 md:left-3 md:flex">
+      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden rounded-[2rem] bg-card/90 shadow-(--card-shadow) ring-1 ring-border/70 backdrop-blur-xl transition-[width] duration-300 ease-in-out has-[:focus-visible]:w-60 hover:w-60 md:fixed md:top-3 md:bottom-3 md:left-3 md:flex">
         <div className="flex h-16 w-60 shrink-0 items-center px-3.5">
           <Link href="/dashboard" className="flex w-full items-center gap-3">
             <LogoMark className="h-9 w-9 shrink-0" />
-            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
               Perbudge
             </span>
           </Link>
         </div>
 
-        <nav className="flex w-16 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2.5 py-2 [scrollbar-width:none] group-focus-within:w-60 group-hover:w-60">
+        <nav className="flex w-16 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2.5 py-2 [scrollbar-width:none] group-has-[:focus-visible]:w-60 group-hover:w-60">
           {PRIMARY.map((i) => renderLink(i))}
 
           <div className="mx-3 my-1 shrink-0 border-t border-border/60" />
@@ -118,7 +118,7 @@ export function DashboardNavigation() {
           {AI.map((i) => renderLink(i))}
         </nav>
 
-        <div className="flex w-16 shrink-0 flex-col gap-1 px-2.5 py-2.5 group-focus-within:w-60 group-hover:w-60">
+        <div className="flex w-16 shrink-0 flex-col gap-1 px-2.5 py-2.5 group-has-[:focus-visible]:w-60 group-hover:w-60">
           {renderLink({ href: "/dashboard/import", label: "Import", icon: FileUp })}
           {renderLink({
             href: "/dashboard/settings",
@@ -138,7 +138,7 @@ export function DashboardNavigation() {
               ) : (
                 <Moon className="h-5 w-5 shrink-0" />
               )}
-              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
+              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
                 {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
               </span>
             </button>
@@ -147,7 +147,7 @@ export function DashboardNavigation() {
             <div className="shrink-0">
               {mounted && <UserButton />}
             </div>
-            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-300 group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
               Account
             </span>
           </div>
@@ -234,7 +234,15 @@ export function DashboardNavigation() {
                     : "border-border/50 text-foreground hover:bg-muted/50"
                 }`}
               >
-                <item.icon className="h-5 w-5" />
+                <span
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+                    isActive(item.href)
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-primary/10 text-primary"
+                  }`}
+                >
+                  <item.icon className="h-5 w-5" />
+                </span>
                 <span className="text-xs leading-tight font-medium">
                   {item.label}
                 </span>

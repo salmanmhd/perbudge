@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type mongoose from "mongoose";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import Loan, { type ILoan } from "@/lib/models/loan";
+import Account from "@/lib/models/account";
 import {
   loanOutstanding,
   loanRemainingEmis,
@@ -25,6 +27,9 @@ export interface LoanView {
   startDate: string;
   status: "active" | "closed";
   notes?: string;
+  /** The credit card the EMI is charged to. */
+  accountId?: string;
+  cardName?: string;
   // derived
   remainingEmis: number;
   outstanding: number;
@@ -32,8 +37,11 @@ export interface LoanView {
   nextDueISO: string;
 }
 
-function toView(loan: ILoan & { _id: unknown }): LoanView {
+function toView(loan: ILoan & { _id: unknown }, cardNames: Map<string, string> = new Map()): LoanView {
+  const accountId = loan.accountId ? String(loan.accountId) : undefined;
   return {
+    accountId,
+    cardName: accountId ? cardNames.get(accountId) : undefined,
     _id: String(loan._id),
     name: loan.name,
     lender: loan.lender,
@@ -61,7 +69,9 @@ export async function getLoans(): Promise<LoanView[]> {
     .sort({ status: 1, createdAt: -1 })
     .lean();
 
-  return loans.map(toView);
+  const cards = await Account.find({ userId: userObjectId, type: "credit_card" }).select("name last4").lean();
+  const names = new Map(cards.map((c) => [String(c._id), c.last4 ? `${c.name} ·${c.last4}` : c.name]));
+  return loans.map((l) => toView(l, names));
 }
 
 /** Total EMI outflow per month across all active loans. */
@@ -87,6 +97,8 @@ export interface LoanInput {
   dueDay: number;
   startDate?: string;
   notes?: string;
+  /** The credit card the EMI is charged to. null or "" for none. */
+  accountId?: string | null;
 }
 
 /**
@@ -155,6 +167,13 @@ function normalizeLoan(
   };
 }
 
+/** The card id when it is one of the user's credit cards, null for none, false when invalid. */
+async function ownCardId(userId: mongoose.Types.ObjectId, id: string | null | undefined): Promise<string | null | false> {
+  if (!id) return null;
+  const ok = await Account.exists({ _id: id, userId, type: "credit_card", archived: false });
+  return ok ? id : false;
+}
+
 export async function createLoan(data: LoanInput) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { success: false, error: "Unauthorized" };
@@ -164,9 +183,12 @@ export async function createLoan(data: LoanInput) {
   const value = norm.value;
 
   try {
+    const cardId = await ownCardId(userObjectId, data.accountId);
+    if (cardId === false) return { success: false, error: "That card isn't available." };
     await Loan.create({
       userId: userObjectId,
       ...value,
+      accountId: cardId || undefined,
       status: value.emisPaid >= value.tenureMonths ? "closed" : "active",
       startDate: value.startDate || new Date(),
     });
@@ -191,6 +213,9 @@ export async function updateLoan(id: string, data: LoanInput) {
   try {
     const loan = await Loan.findOne({ _id: id, userId: userObjectId });
     if (!loan) return { success: false, error: "Loan not found." };
+    const cardId = await ownCardId(userObjectId, data.accountId);
+    if (cardId === false) return { success: false, error: "That card isn't available." };
+    loan.set("accountId", cardId || undefined);
 
     loan.name = value.name;
     loan.lender = value.lender;

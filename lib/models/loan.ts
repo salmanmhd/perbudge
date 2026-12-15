@@ -20,6 +20,8 @@ export interface ILoan extends Document {
   dueDay: number;
   startDate: Date;
   category?: string;
+  /** The credit card the EMI is charged to, if any. */
+  accountId?: mongoose.Types.ObjectId;
   status: LoanStatus;
   notes?: string;
   createdAt: Date;
@@ -39,6 +41,7 @@ const LoanSchema = new Schema<ILoan>(
     dueDay: { type: Number, required: true, min: 1, max: 31 },
     startDate: { type: Date, required: true, default: Date.now },
     category: { type: String },
+    accountId: { type: Schema.Types.ObjectId, ref: "Account" },
     status: { type: String, enum: ["active", "closed"], default: "active" },
     notes: { type: String },
   },

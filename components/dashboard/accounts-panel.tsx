@@ -136,6 +136,13 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     </div>
                   </div>
 
+                  {c.emiMonthly ? (
+                    <p className="mt-4 text-xs text-muted-foreground">
+                      {c.emiCount} {c.emiCount === 1 ? "EMI" : "EMIs"} on this card ·{" "}
+                      <span className="font-mono font-medium text-foreground">{formatINR(c.emiMonthly)}</span> / month
+                    </p>
+                  ) : null}
+
                   {due !== null && (
                     <div className="mt-4 flex items-center gap-1.5 text-xs">
                       {due <= 5 ? (
