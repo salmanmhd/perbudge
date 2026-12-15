@@ -77,7 +77,7 @@ export function DashboardNavigation() {
     <Link
       key={item.href}
       href={item.href}
-      className={`flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium transition-all duration-200 ${
+      className={`flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium transition-colors duration-150 ${
         isActive(item.href)
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -87,7 +87,7 @@ export function DashboardNavigation() {
       <span
         className={
           expandLabel
-            ? "whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
+            ? "whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover:delay-75 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100"
             : "whitespace-nowrap"
         }
       >
@@ -99,11 +99,11 @@ export function DashboardNavigation() {
   return (
     <>
       {/* ── Desktop Sidebar (Hover Expand) ── */}
-      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden rounded-[2rem] bg-card/90 shadow-(--card-shadow) ring-1 ring-border/70 backdrop-blur-xl transition-[width] duration-300 ease-in-out has-[:focus-visible]:w-60 hover:w-60 md:fixed md:top-3 md:bottom-3 md:left-3 md:flex">
+      <aside className="group z-50 hidden w-16 shrink-0 flex-col overflow-hidden rounded-[2rem] bg-card/90 shadow-(--card-shadow) ring-1 ring-border/70 backdrop-blur-xl transition-[width] duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] will-change-[width] has-[:focus-visible]:w-60 hover:w-60 md:fixed md:top-3 md:bottom-3 md:left-3 md:flex">
         <div className="flex h-16 w-60 shrink-0 items-center px-3.5">
           <Link href="/dashboard" className="flex w-full items-center gap-3">
             <LogoMark className="h-9 w-9 shrink-0" />
-            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
+            <span className="text-xl font-bold tracking-tight whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover:delay-75 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
               Perbudge
             </span>
           </Link>
@@ -125,20 +125,20 @@ export function DashboardNavigation() {
             label: "Settings",
             icon: Settings,
           })}
-          <InstallAppButton className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary/10 [&>span]:whitespace-nowrap [&>span]:opacity-0 [&>span]:transition-opacity [&>span]:duration-300 group-hover:[&>span]:opacity-100" />
+          <InstallAppButton className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-primary transition-colors duration-150 hover:bg-primary/10 [&>span]:whitespace-nowrap [&>span]:opacity-0 [&>span]:transition-opacity [&>span]:duration-150 group-hover:[&>span]:opacity-100" />
           {mounted && (
             <button
               onClick={() =>
                 setTheme(resolvedTheme === "dark" ? "light" : "dark")
               }
-              className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground"
+              className="flex h-11 w-full shrink-0 items-center gap-3 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
             >
               {resolvedTheme === "dark" ? (
                 <Sun className="h-5 w-5 shrink-0" />
               ) : (
                 <Moon className="h-5 w-5 shrink-0" />
               )}
-              <span className="whitespace-nowrap opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
+              <span className="whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover:delay-75 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
                 {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
               </span>
             </button>
@@ -147,7 +147,7 @@ export function DashboardNavigation() {
             <div className="shrink-0">
               {mounted && <UserButton />}
             </div>
-            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-300 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
+            <span className="text-sm font-medium whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:delay-75 group-has-[:focus-visible]:opacity-100 group-hover:opacity-100">
               Account
             </span>
           </div>
