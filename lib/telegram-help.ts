@@ -56,7 +56,7 @@ const TOPIC_TEXT: Record<Topic, string> = {
     "• /today: today's total and items\n" +
     "• /last: your last 5 expenses\n" +
     "• /month: this month's total\n" +
-    "• /report: your weekly report as an image, rich message and file\n" +
+    "• /report: your last 7 days as a picture\n" +
     "• /analysis: month breakdown by category + an AI tip\n" +
     "• /insights: spending insights right now\n" +
     "• /budget: safe-to-spend left, per-day amount, category limits\n" +

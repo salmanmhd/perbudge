@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import connectToDatabase from "@/lib/db";
 import User from "@/lib/models/user";
 import { ensureMonthlySummary, previousMonthKey } from "@/lib/monthly-ai-summary";
-import { sendTelegramMessage } from "@/lib/telegram";
+import { sendMonthlyReport } from "@/lib/telegram-report";
 import { errorMessage } from "@/lib/errors";
 import { isCronRequest } from "@/lib/cron-auth";
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   await connectToDatabase();
   const month = req.nextUrl.searchParams.get("month") || previousMonthKey();
-  const users = await User.find({}).select("_id firstName telegramChatId").lean();
+  const users = await User.find({}).select("_id firstName telegramChatId monthlyIncome").lean();
 
   let created = 0;
   let skipped = 0;
@@ -36,9 +36,8 @@ export async function GET(req: NextRequest) {
       }
       created++;
       if (u.telegramChatId) {
-        const [y, m] = month.split("-").map(Number);
-        const name = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-        await sendTelegramMessage(u.telegramChatId, `Your ${name} recap\n\n${res.text}`).catch(() => {});
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+        await sendMonthlyReport(u, u.telegramChatId, month, res.text, appUrl).catch(() => {});
       }
     } catch (e) {
       failures.push(`${u._id}: ${errorMessage(e, "failed")}`);
