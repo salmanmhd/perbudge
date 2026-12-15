@@ -3,10 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import Account from "@/lib/models/account";
-import Transaction from "@/lib/models/transaction";
-import Loan from "@/lib/models/loan";
 import type { AccountType } from "@/lib/models/account";
-import { loanOutstanding, nextDueDate, round2 } from "@/lib/finance";
+import { nextDueDate, round2 } from "@/lib/finance";
+import { computeCardUsage } from "@/lib/card-usage";
 import { errorMessage } from "@/lib/errors";
 
 export interface AccountView {
@@ -32,35 +31,19 @@ export interface AccountView {
   availableCredit?: number;
 }
 
-/** Start of the current billing cycle given a billing day-of-month. */
-function billingCycleStart(billingDay: number, now = new Date()): Date {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const clampedDay = Math.min(billingDay, new Date(y, m + 1, 0).getDate());
-  const thisCycle = new Date(y, m, clampedDay);
-  if (now >= thisCycle) return thisCycle;
-  const prevClamped = Math.min(billingDay, new Date(y, m, 0).getDate());
-  return new Date(y, m - 1, prevClamped);
-}
-
 export async function getAccounts(): Promise<AccountView[]> {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return [];
 
-  const accounts = await Account.find({
-    userId: userObjectId,
-    archived: false,
-  })
-    .sort({ isDefault: -1, createdAt: 1 })
-    .lean();
+  const [accounts, usage] = await Promise.all([
+    Account.find({ userId: userObjectId, archived: false })
+      .sort({ isDefault: -1, createdAt: 1 })
+      .lean(),
+    computeCardUsage(userObjectId),
+  ]);
+  const usageById = new Map(usage.map((u) => [u._id, u]));
 
-  // Spending on a credit card with no card chosen belongs to the default card,
-  // or the oldest one. Counting it on every card showed one purchase N times.
-  const cardsOnly = accounts.filter((a) => a.type === "credit_card");
-  const fallbackCardId = String((cardsOnly.find((a) => a.isDefault) ?? cardsOnly[0])?._id ?? "");
-
-  const views: AccountView[] = [];
-  for (const acc of accounts) {
+  return accounts.map((acc): AccountView => {
     const base: AccountView = {
       _id: String(acc._id),
       name: acc.name,
@@ -72,54 +55,19 @@ export async function getAccounts(): Promise<AccountView[]> {
       color: acc.color,
       isDefault: acc.isDefault,
     };
-
-    if (acc.type === "credit_card") {
-      const cycleStart = acc.billingCycleDay
-        ? billingCycleStart(acc.billingCycleDay)
-        : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-
-      const spendAgg = await Transaction.aggregate([
-        {
-          $match: {
-            userId: userObjectId,
-            type: "expense",
-            date: { $gte: cycleStart },
-            $or: [
-              { accountId: acc._id },
-              ...(String(acc._id) === fallbackCardId
-                ? [{ accountId: { $exists: false }, paymentMode: "credit_card" }]
-                : []),
-            ],
-          },
-        },
-        { $group: { _id: null, total: { $sum: "$amount" } } },
-      ]);
-
-      // An EMI on a card holds the whole balance still to pay against the limit.
-      const emis = await Loan.find({ userId: userObjectId, accountId: acc._id, status: "active" }).lean();
-      const emiOutstanding = round2(emis.reduce((sum, l) => sum + loanOutstanding(l), 0));
-      if (emis.length) {
-        base.emiMonthly = round2(emis.reduce((sum, l) => sum + l.emiAmount, 0));
-        base.emiCount = emis.length;
-        base.emiOutstanding = emiOutstanding;
-      }
-
-      const cycleSpend = spendAgg[0]?.total || 0;
-      base.cycleSpend = cycleSpend;
-      if (acc.creditLimit && acc.creditLimit > 0) {
-        const used = cycleSpend + emiOutstanding;
-        base.utilizationPct = Math.round((used / acc.creditLimit) * 100);
-        base.availableCredit = Math.max(0, round2(acc.creditLimit - used));
-      }
-      if (acc.dueDay) {
-        base.nextDueISO = nextDueDate(acc.dueDay).toISOString();
-      }
-    }
-
-    views.push(base);
-  }
-
-  return views;
+    const u = acc.type === "credit_card" ? usageById.get(String(acc._id)) : undefined;
+    if (!u) return base;
+    return {
+      ...base,
+      cycleSpend: u.cycleSpend,
+      utilizationPct: u.utilizationPct,
+      availableCredit: u.availableCredit,
+      emiMonthly: u.emiMonthly,
+      emiCount: u.emiCount,
+      emiOutstanding: u.emiCount ? u.emiOutstanding : undefined,
+      nextDueISO: acc.dueDay ? nextDueDate(acc.dueDay).toISOString() : undefined,
+    };
+  });
 }
 
 export interface CardOption {
@@ -127,17 +75,24 @@ export interface CardOption {
   name: string;
   last4?: string;
   isDefault: boolean;
+  creditLimit?: number;
+  /** In use now: this cycle's spend plus the balance on EMIs charged to the card. */
+  used: number;
 }
 
-/** Just the credit cards, for pickers. No spend figures, so it's cheap. */
+/** The credit cards, for pickers, with how much of each limit is in use. */
 export async function getCreditCards(): Promise<CardOption[]> {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return [];
-  const cards = await Account.find({ userId: userObjectId, type: "credit_card", archived: false })
-    .sort({ isDefault: -1, createdAt: 1 })
-    .select("name last4 isDefault")
-    .lean();
-  return cards.map((c) => ({ _id: String(c._id), name: c.name, last4: c.last4, isDefault: c.isDefault }));
+  const usage = await computeCardUsage(userObjectId);
+  return usage.map((c) => ({
+    _id: c._id,
+    name: c.name,
+    last4: c.last4,
+    isDefault: c.isDefault,
+    creditLimit: c.creditLimit,
+    used: c.used,
+  }));
 }
 
 export async function createAccount(data: {

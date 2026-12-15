@@ -15,7 +15,7 @@ import { IST_TIMEZONE, istDayStart, istMonthStart, istParts, istMidnight } from 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Only things you can still act on tonight. */
-const WARNING_KINDS = new Set<SpendingInsight["kind"]>(["budget_forecast", "pace", "category_up"]);
+const WARNING_KINDS = new Set<SpendingInsight["kind"]>(["card_limit", "budget_forecast", "pace", "category_up"]);
 
 export interface DailyReport {
   /** Rich message (headings, table). */

@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/accounts";
 import type { AccountType } from "@/lib/models/account";
 import { formatINR, daysUntil, sanitizeAmountInput } from "@/lib/finance";
+import { CARD_LIMIT_PCT, CARD_NEAR_PCT } from "@/lib/card-limits";
 import {
   Plus,
   CreditCard,
@@ -38,8 +39,8 @@ const ACCOUNT_TYPES: { value: AccountType; label: string; icon: typeof Wallet }[
 ];
 
 function utilizationTone(pct: number) {
-  if (pct >= 75) return { text: "text-destructive" };
-  if (pct >= 40) return { text: "text-chart-2" };
+  if (pct >= CARD_LIMIT_PCT) return { text: "text-destructive" };
+  if (pct >= CARD_NEAR_PCT) return { text: "text-chart-2" };
   return { text: "text-chart-1" };
 }
 
@@ -63,6 +64,26 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
       >
         <AddAccountButton onDone={() => router.refresh()} />
       </PageHeader>
+
+      {cards.some((c) => c.creditLimit && (c.utilizationPct ?? 0) >= CARD_NEAR_PCT) && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          <p>
+            <span className="font-semibold">Keep cards under {CARD_LIMIT_PCT}% of their limit.</span>{" "}
+            <span className="text-muted-foreground">
+              Using more than that can lower your credit score.{" "}
+              {cards
+                .filter((c) => c.creditLimit && (c.utilizationPct ?? 0) >= CARD_NEAR_PCT)
+                .map((c) => `${c.name} is at ${c.utilizationPct}%`)
+                .join(", ")}
+              .
+            </span>
+          </p>
+        </div>
+      )}
 
       {totalLimit > 0 && (
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
@@ -139,6 +160,19 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                       ) : null}
                     </div>
                   </div>
+
+                  {c.creditLimit && pct >= CARD_NEAR_PCT ? (
+                    <p
+                      className={`mt-4 flex items-start gap-1.5 rounded-xl p-2.5 text-xs ${
+                        pct >= CARD_LIMIT_PCT ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      }`}
+                    >
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      {pct >= CARD_LIMIT_PCT
+                        ? `Over ${CARD_LIMIT_PCT}% of the limit. Spending more can lower your credit score.`
+                        : `Near ${CARD_LIMIT_PCT}% of the limit. Going over can lower your credit score.`}
+                    </p>
+                  ) : null}
 
                   {c.emiMonthly ? (
                     <p className="mt-4 text-xs text-muted-foreground">

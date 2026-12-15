@@ -10,6 +10,7 @@ import connectToDatabase from "@/lib/db";
 import Transaction from "@/lib/models/transaction";
 import User from "@/lib/models/user";
 import { istMidnight, istParts } from "@/lib/time";
+import { CARD_LIMIT_PCT, cardsNearLimit, computeCardUsage } from "@/lib/card-usage";
 
 export type InsightTone = "urgent" | "watch" | "good" | "info";
 export type InsightKind =
@@ -22,7 +23,8 @@ export type InsightKind =
   | "habit"
   | "new_category"
   | "no_spend"
-  | "income";
+  | "income"
+  | "card_limit";
 
 export interface SpendingInsight {
   id: string;
@@ -98,7 +100,32 @@ export async function computeSpendingInsights(
   const twoAgo = expenses.filter((t) => t.date >= twoAgoStart && t.date < lastStart);
 
   const out: SpendingInsight[] = [];
-  if (thisMonth.length === 0 && lastMonthAll.length === 0) return out;
+
+  // 0. Credit cards close to, or past, 30% of their limit.
+  for (const card of cardsNearLimit(await computeCardUsage(userObjectId))) {
+    const limit = card.creditLimit ?? 0;
+    const line = (limit * CARD_LIMIT_PCT) / 100;
+    const pct = card.utilizationPct ?? 0;
+    out.push(
+      pct >= CARD_LIMIT_PCT
+        ? {
+            id: `card_limit:${card._id}`,
+            kind: "card_limit",
+            tone: "urgent",
+            title: `${card.name} is using ${pct}% of its limit`,
+            detail: `Using more than ${CARD_LIMIT_PCT}% of a card's limit can lower your credit score. About ${inr(card.used - line)} less in use would bring it back under.`,
+          }
+        : {
+            id: `card_limit:${card._id}`,
+            kind: "card_limit",
+            tone: "watch",
+            title: `${card.name} is near ${CARD_LIMIT_PCT}% of its limit (${pct}%)`,
+            detail: `About ${inr(line - card.used)} more and it crosses ${CARD_LIMIT_PCT}%, which can lower your credit score.`,
+          }
+    );
+  }
+
+  if (thisMonth.length === 0 && lastMonthAll.length === 0) return out.sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone]);
 
   const thisTotal = thisMonth.reduce((s, t) => s + t.amount, 0);
   const lastTotal = lastMonthAll.reduce((s, t) => s + t.amount, 0);

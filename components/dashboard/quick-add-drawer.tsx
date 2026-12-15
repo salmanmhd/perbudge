@@ -28,7 +28,9 @@ import {
   Banknote,
   ArrowLeft,
   Delete,
+  AlertTriangle,
 } from "lucide-react";
+import { CARD_LIMIT_PCT, CARD_NEAR_PCT } from "@/lib/card-limits";
 import type { PaymentMode } from "@/lib/models/transaction";
 
 interface QuickAddDrawerProps {
@@ -555,6 +557,28 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
               </div>
             </div>
           )}
+
+          {/* Credit-score warning: where this entry would put the chosen card */}
+          {type === "expense" && paymentMode === "credit_card" && (() => {
+            const card = cards.find((c) => c._id === accountId);
+            const amt = parseFloat(amount);
+            if (!card?.creditLimit || !(amt > 0)) return null;
+            const pct = Math.round(((card.used + amt) / card.creditLimit) * 100);
+            if (pct < CARD_NEAR_PCT) return null;
+            const over = pct >= CARD_LIMIT_PCT;
+            return (
+              <p
+                className={`flex items-start gap-1.5 rounded-xl p-2.5 text-xs ${
+                  over ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {over
+                  ? `This takes ${card.name} to ${pct}% of its limit. Over ${CARD_LIMIT_PCT}% can lower your credit score.`
+                  : `This takes ${card.name} to ${pct}% of its limit, close to ${CARD_LIMIT_PCT}%.`}
+              </p>
+            );
+          })()}
 
           {/* Description (required) */}
           <div className="space-y-2">
