@@ -35,6 +35,27 @@ const describe = (el: EventTarget | null) => {
   return `${el.tagName.toLowerCase()}${text ? ` "${text}"` : ""}${link ? ` -> ${link.getAttribute("href")}` : ""}`;
 };
 
+/** A switch for the strip, for an installed app that has no address bar. */
+export function DebugToggle({ className = "" }: { className?: string }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => setOn(localStorage.getItem(FLAG) === "1"));
+  }, []);
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() => {
+        if (on) localStorage.removeItem(FLAG);
+        else localStorage.setItem(FLAG, "1");
+        window.location.reload();
+      }}
+    >
+      Diagnostics: {on ? "on (tap to turn off)" : "off (tap to turn on)"}
+    </button>
+  );
+}
+
 export function DebugStrip() {
   const pathname = usePathname();
   const [on, setOn] = useState(false);

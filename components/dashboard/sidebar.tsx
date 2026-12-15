@@ -26,6 +26,7 @@ import { useIsClient } from "@/hooks/use-media-query"
 import { QuickAddDrawer } from "@/components/dashboard/quick-add-drawer"
 import { Drawer, DrawerContent } from "@/components/ui/drawer"
 import { InstallAppButton } from "@/components/pwa/install-app-button"
+import { DebugToggle } from "@/components/pwa/debug-strip"
 import { AI_NAME } from "@/lib/ai/persona";
 import { LogoMark } from "@/components/brand/logo";
 
@@ -256,6 +257,7 @@ export function DashboardNavigation() {
               {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
             </button>
           )}
+          <DebugToggle className="mt-3 w-full rounded-2xl border border-dashed border-border/50 py-2 text-xs text-muted-foreground hover:bg-muted/50" />
         </DrawerContent>
       </Drawer>
     </>
