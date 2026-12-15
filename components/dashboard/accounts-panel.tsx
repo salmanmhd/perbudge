@@ -50,6 +50,8 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
 
   const totalDue = cards.reduce((s, c) => s + (c.cycleSpend || 0), 0);
   const totalLimit = cards.reduce((s, c) => s + (c.creditLimit || 0), 0);
+  // After this cycle's spending and the balance on EMIs charged to a card.
+  const totalFree = cards.reduce((s, c) => s + (c.availableCredit ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -66,7 +68,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
           <StatTile hero className="col-span-2 lg:col-span-1" icon={CreditCard} label="Due this cycle" value={formatINR(totalDue)} />
           <StatTile icon={Landmark} label="Total credit limit" value={formatINR(totalLimit)} />
-          <StatTile icon={Wallet} label="Credit still free" value={formatINR(Math.max(0, totalLimit - totalDue))} />
+          <StatTile icon={Wallet} label="Credit still free" value={formatINR(totalFree)} />
         </div>
       )}
 
@@ -131,7 +133,9 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                       <p className="text-xs text-muted-foreground">This cycle</p>
                       <p className="font-mono text-2xl font-medium">{formatINR(c.cycleSpend || 0)}</p>
                       {c.creditLimit ? (
-                        <p className="font-mono text-xs text-muted-foreground">of {formatINR(c.creditLimit)}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {formatINR(c.availableCredit ?? 0)} free of {formatINR(c.creditLimit)}
+                        </p>
                       ) : null}
                     </div>
                   </div>
@@ -140,6 +144,12 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     <p className="mt-4 text-xs text-muted-foreground">
                       {c.emiCount} {c.emiCount === 1 ? "EMI" : "EMIs"} on this card ·{" "}
                       <span className="font-mono font-medium text-foreground">{formatINR(c.emiMonthly)}</span> / month
+                      {c.emiOutstanding ? (
+                        <>
+                          {" "}· <span className="font-mono font-medium text-foreground">{formatINR(c.emiOutstanding)}</span>{" "}
+                          still to pay, held against the limit
+                        </>
+                      ) : null}
                     </p>
                   ) : null}
 

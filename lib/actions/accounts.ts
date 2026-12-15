@@ -6,7 +6,7 @@ import Account from "@/lib/models/account";
 import Transaction from "@/lib/models/transaction";
 import Loan from "@/lib/models/loan";
 import type { AccountType } from "@/lib/models/account";
-import { nextDueDate, round2 } from "@/lib/finance";
+import { loanOutstanding, nextDueDate, round2 } from "@/lib/finance";
 import { errorMessage } from "@/lib/errors";
 
 export interface AccountView {
@@ -26,6 +26,10 @@ export interface AccountView {
   /** Credit cards: monthly total of the active EMIs charged to this card. */
   emiMonthly?: number;
   emiCount?: number;
+  /** What is still to be paid on those EMIs. It uses up the limit like spending does. */
+  emiOutstanding?: number;
+  /** Credit cards with a limit: what is left after this cycle's spend and the EMIs. */
+  availableCredit?: number;
 }
 
 /** Start of the current billing cycle given a billing day-of-month. */
@@ -91,19 +95,21 @@ export async function getAccounts(): Promise<AccountView[]> {
         { $group: { _id: null, total: { $sum: "$amount" } } },
       ]);
 
-      const emiAgg = await Loan.aggregate([
-        { $match: { userId: userObjectId, accountId: acc._id, status: "active" } },
-        { $group: { _id: null, total: { $sum: "$emiAmount" }, count: { $sum: 1 } } },
-      ]);
-      if (emiAgg[0]) {
-        base.emiMonthly = emiAgg[0].total;
-        base.emiCount = emiAgg[0].count;
+      // An EMI on a card holds the whole balance still to pay against the limit.
+      const emis = await Loan.find({ userId: userObjectId, accountId: acc._id, status: "active" }).lean();
+      const emiOutstanding = round2(emis.reduce((sum, l) => sum + loanOutstanding(l), 0));
+      if (emis.length) {
+        base.emiMonthly = round2(emis.reduce((sum, l) => sum + l.emiAmount, 0));
+        base.emiCount = emis.length;
+        base.emiOutstanding = emiOutstanding;
       }
 
       const cycleSpend = spendAgg[0]?.total || 0;
       base.cycleSpend = cycleSpend;
       if (acc.creditLimit && acc.creditLimit > 0) {
-        base.utilizationPct = Math.round((cycleSpend / acc.creditLimit) * 100);
+        const used = cycleSpend + emiOutstanding;
+        base.utilizationPct = Math.round((used / acc.creditLimit) * 100);
+        base.availableCredit = Math.max(0, round2(acc.creditLimit - used));
       }
       if (acc.dueDay) {
         base.nextDueISO = nextDueDate(acc.dueDay).toISOString();

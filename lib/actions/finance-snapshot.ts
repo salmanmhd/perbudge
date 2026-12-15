@@ -122,13 +122,17 @@ export async function computeSnapshotForUser(
 
   const creditCards = cards.map((c, i) => {
     const cycleSpend = spendByCard[String(c._id)] ?? (i === 0 ? genericCcSpend : 0);
+    // EMIs charged to the card hold their balance against the limit too.
+    const emiOutstanding = loans
+      .filter((l) => l.accountId && String(l.accountId) === String(c._id))
+      .reduce((sum, l) => sum + loanOutstanding(l), 0);
     return {
       name: c.name,
       cycleSpend,
       creditLimit: c.creditLimit,
       utilizationPct:
         c.creditLimit && c.creditLimit > 0
-          ? Math.round((cycleSpend / c.creditLimit) * 100)
+          ? Math.round(((cycleSpend + emiOutstanding) / c.creditLimit) * 100)
           : undefined,
     };
   });
