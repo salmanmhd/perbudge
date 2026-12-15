@@ -162,6 +162,7 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
           <Label htmlFor="edit-amount">Amount (₹)</Label>
           <Input
             id="edit-amount"
+            className="h-11"
             type="number"
             inputMode="decimal"
             step="0.01"
@@ -192,6 +193,7 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
         <Label htmlFor="edit-note">Description</Label>
         <Input
           id="edit-note"
+            className="h-11"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="What was it? e.g. Milk, Petrol, Rent"
@@ -203,6 +205,7 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
           <Label htmlFor="edit-counterparty">Paid to / from (optional)</Label>
           <Input
             id="edit-counterparty"
+            className="h-11"
             value={counterparty}
             onChange={(e) => setCounterparty(e.target.value)}
           />

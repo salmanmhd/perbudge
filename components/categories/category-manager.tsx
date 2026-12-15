@@ -204,6 +204,7 @@ function EditorForm({
         <Label htmlFor="cat-name">Name</Label>
         <Input
           id="cat-name"
+            className="h-11"
           value={label}
           maxLength={30}
           onChange={(e) => setLabel(e.target.value)}
