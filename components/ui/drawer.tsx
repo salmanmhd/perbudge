@@ -60,6 +60,15 @@ function DrawerContent({
           className
         )}
         {...props}
+        onPointerDownCapture={(event) => {
+          props.onPointerDownCapture?.(event)
+          // vaul captures the pointer on whatever is touched so it can drag the
+          // sheet. Captured on a form field, the touch never finishes as a tap:
+          // on iOS the picker of a <select> doesn't open. Keep the sheet out.
+          if (event.target instanceof Element && event.target.closest("select, input, textarea")) {
+            event.stopPropagation()
+          }
+        }}
       >
         <div className="mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
         {children}

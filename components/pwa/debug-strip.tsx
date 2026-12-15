@@ -109,6 +109,9 @@ export function DebugStrip() {
     const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
     const offs = [
       on_("touchstart", document, onTap),
+      on_("pointercancel", document, (e) => add(`pointercancel ${describe(e.target)}`)),
+      on_("gotpointercapture", document, (e) => add(`captured ${describe(e.target)}`)),
+      on_("change", document, (e) => add(`change ${describe(e.target)}`)),
       on_("click", document, onTap),
       on_("popstate", window, () => add(`popstate ${location.pathname}`)),
       on_("pageshow", window, (e) => add(`pageshow persisted=${(e as PageTransitionEvent).persisted}`)),
