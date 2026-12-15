@@ -6,6 +6,7 @@ import { getUserCategories } from "@/lib/actions/categories";
 import { OfflineSync } from "@/components/pwa/offline-sync";
 import { PullToRefresh } from "@/components/pwa/pull-to-refresh";
 import { UpdateOnResume } from "@/components/pwa/update-on-resume";
+import { DebugStrip } from "@/components/pwa/debug-strip";
 
 export default async function DashboardLayout({
   children,
@@ -25,6 +26,7 @@ export default async function DashboardLayout({
       <PullToRefresh />
       <OfflineSync owner={userId} />
       <UpdateOnResume />
+      <DebugStrip />
       <DashboardNavigation />
       <div className="flex-1 flex flex-col min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0 w-full">
         {children}
