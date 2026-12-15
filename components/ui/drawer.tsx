@@ -63,9 +63,15 @@ function DrawerContent({
         onPointerDownCapture={(event) => {
           props.onPointerDownCapture?.(event)
           // vaul captures the pointer on whatever is touched so it can drag the
-          // sheet. Captured on a form field, the touch never finishes as a tap:
-          // on iOS the picker of a <select> doesn't open. Keep the sheet out.
-          if (event.target instanceof Element && event.target.closest("select, input, textarea")) {
+          // sheet. Captured on a control, the touch never finishes as a tap: in
+          // the installed iOS app buttons don't click and a <select> picker
+          // doesn't open. Touches that start on a control stay out of the sheet.
+          if (
+            event.target instanceof Element &&
+            event.target.closest(
+              "select, input, textarea, button, a[href], label, summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=combobox], [role=option], [role=menuitem]"
+            )
+          ) {
             event.stopPropagation()
           }
         }}
