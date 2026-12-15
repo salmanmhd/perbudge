@@ -1,0 +1,141 @@
+/**
+ * Telegram: choose which credit card an entry was paid with. Every saved entry
+ * carries a "💳 Card" button when the user has a card; tapping it lists the
+ * cards (or flips a single card on and off) and updates the entry.
+ */
+import mongoose from "mongoose";
+import Account from "@/lib/models/account";
+import Transaction from "@/lib/models/transaction";
+import {
+  answerCallbackQuery,
+  editTelegramMessageText,
+  editTelegramReplyMarkup,
+  type InlineKeyboardMarkup,
+} from "@/lib/telegram";
+
+const CARD_LINE = /\n💳 [^\n]*$/;
+
+const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+const cardLabel = (c: { name: string; last4?: string | null }) =>
+  c.last4 ? `${c.name} ·${c.last4}` : c.name;
+
+/** Adds "💳 Card" beside Undo, when the user has any credit card. */
+export async function withCardButton(
+  userId: mongoose.Types.ObjectId,
+  keyboard: InlineKeyboardMarkup,
+  txId: string
+): Promise<InlineKeyboardMarkup> {
+  const has = await Account.exists({ userId, type: "credit_card", archived: false });
+  if (!has) return keyboard;
+  const rows = keyboard.inline_keyboard.map((r) => [...r]);
+  const first = rows[0] ?? [];
+  // Before Undo, which is always last in the first row.
+  first.splice(Math.max(0, first.length - 1), 0, { text: "💳 Card", callback_data: `card:${txId}` });
+  rows[0] = first;
+  return { inline_keyboard: rows };
+}
+
+/** The buttons an entry shows once it is saved. */
+function entryKeyboard(txId: string): InlineKeyboardMarkup {
+  return {
+    inline_keyboard: [
+      [
+        { text: "Category", callback_data: `pick:${txId}` },
+        { text: "💳 Card", callback_data: `card:${txId}` },
+        { text: "↩️ Undo", callback_data: `del:${txId}` },
+      ],
+    ],
+  };
+}
+
+/** Handles card:* and cd:* buttons. Returns true when handled. */
+export async function handleCardCallback(
+  user: { _id: mongoose.Types.ObjectId },
+  chatId: number,
+  messageId: number | undefined,
+  callbackQueryId: string,
+  data: string,
+  messageText: string | undefined
+): Promise<boolean> {
+  const isList = data.startsWith("card:");
+  if (!isList && !data.startsWith("cd:")) return false;
+
+  const [, txId, choice] = data.split(":");
+  if (!txId || !mongoose.Types.ObjectId.isValid(txId)) {
+    await answerCallbackQuery(callbackQueryId, "Invalid transaction.", true);
+    return true;
+  }
+  const tx = await Transaction.findOne({ _id: txId, userId: user._id });
+  if (!tx) {
+    await answerCallbackQuery(callbackQueryId, "That entry is gone.", true);
+    return true;
+  }
+  const cards = await Account.find({ userId: user._id, type: "credit_card", archived: false })
+    .sort({ isDefault: -1, createdAt: 1 })
+    .lean();
+  if (!cards.length) {
+    await answerCallbackQuery(callbackQueryId, "No credit cards yet. Add one in Perbudge under Accounts.", true);
+    return true;
+  }
+
+  const apply = async (card: (typeof cards)[number] | null) => {
+    if (card) {
+      await Transaction.updateOne(
+        { _id: tx._id, userId: user._id },
+        { $set: { paymentMode: "credit_card", accountId: card._id } }
+      );
+    } else {
+      await Transaction.updateOne(
+        { _id: tx._id, userId: user._id },
+        { $set: { paymentMode: "cash" }, $unset: { accountId: 1 } }
+      );
+    }
+    const base = (messageText ?? `${inr(tx.amount)} · ${tx.note || "Expense"}`).replace(CARD_LINE, "");
+    if (messageId) {
+      await editTelegramMessageText(chatId, messageId, card ? `${base}\n💳 ${cardLabel(card)}` : base, {
+        reply_markup: entryKeyboard(txId),
+      });
+    }
+    await answerCallbackQuery(callbackQueryId, card ? `💳 ${cardLabel(card)}` : "Cash / UPI");
+  };
+
+  if (isList) {
+    // One card: a tap flips it on, a second tap back to cash.
+    if (cards.length === 1) {
+      const onIt = tx.paymentMode === "credit_card" && String(tx.accountId) === String(cards[0]._id);
+      await apply(onIt ? null : cards[0]);
+      return true;
+    }
+    if (messageId) {
+      await editTelegramReplyMarkup(chatId, messageId, {
+        inline_keyboard: [
+          ...cards.map((c) => [{ text: `💳 ${cardLabel(c)}`, callback_data: `cd:${txId}:${c._id}` }]),
+          [
+            { text: "Cash / UPI", callback_data: `cd:${txId}:cash` },
+            { text: "Back", callback_data: `cd:${txId}:back` },
+          ],
+        ],
+      });
+    }
+    await answerCallbackQuery(callbackQueryId);
+    return true;
+  }
+
+  if (choice === "back") {
+    if (messageId) await editTelegramReplyMarkup(chatId, messageId, entryKeyboard(txId));
+    await answerCallbackQuery(callbackQueryId);
+    return true;
+  }
+  if (choice === "cash") {
+    await apply(null);
+    return true;
+  }
+  const card = cards.find((c) => String(c._id) === choice);
+  if (!card) {
+    await answerCallbackQuery(callbackQueryId, "That card isn't available any more.", true);
+    return true;
+  }
+  await apply(card);
+  return true;
+}

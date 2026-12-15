@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ensureUserInDb } from "@/lib/actions/dashboard-data";
 import Transaction from "@/lib/models/transaction";
+import Account from "@/lib/models/account";
 import type { ITransaction, PaymentMode } from "@/lib/models/transaction";
 import { round2 } from "@/lib/finance";
 import { errorMessage } from "@/lib/errors";
@@ -67,6 +68,8 @@ export async function updateTransaction(
     category?: string;
     type?: "income" | "expense" | "transfer";
     paymentMode?: PaymentMode;
+    /** Which card, for a credit-card entry. null or "" clears it. */
+    accountId?: string | null;
     note?: string;
     counterparty?: string;
     isRecurring?: boolean;
@@ -111,7 +114,30 @@ export async function updateTransaction(
     if (data.isRecurring !== undefined) updateFields.isRecurring = data.isRecurring;
     if (data.date !== undefined) updateFields.date = new Date(data.date);
 
-    await Transaction.updateOne({ _id: transactionId }, { $set: updateFields });
+    // Only a credit-card entry has a card. Check it is the user's own.
+    const mode = data.paymentMode ?? tx.paymentMode;
+    let unsetCard = false;
+    if (mode !== "credit_card") {
+      unsetCard = data.paymentMode !== undefined || data.accountId !== undefined;
+    } else if (data.accountId !== undefined) {
+      if (data.accountId) {
+        const card = await Account.exists({
+          _id: data.accountId,
+          userId: userObjectId,
+          type: "credit_card",
+          archived: false,
+        });
+        if (!card) return { success: false, error: "That card isn't available." };
+        updateFields.accountId = data.accountId as unknown as ITransaction["accountId"];
+      } else {
+        unsetCard = true;
+      }
+    }
+
+    await Transaction.updateOne(
+      { _id: transactionId, userId: userObjectId },
+      { $set: updateFields, ...(unsetCard ? { $unset: { accountId: 1 } } : {}) }
+    );
 
     revalidatePath("/dashboard", "layout");
 

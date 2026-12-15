@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
@@ -12,6 +12,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { useCategories } from "@/components/categories/categories-provider";
 import { categoriesForType, findCategory } from "@/lib/categories";
 import { updateTransaction } from "@/lib/actions/transaction-db";
+import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
 
 type TxType = "income" | "expense" | "transfer";
 type PayMode = "cash" | "credit_card";
@@ -22,6 +23,8 @@ export interface EditableTransaction {
   category: string;
   type: TxType;
   paymentMode?: PayMode;
+  /** Which card, for a credit-card entry. */
+  accountId?: string;
   note?: string;
   counterparty?: string;
   date: string;
@@ -90,6 +93,25 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
   const [paymentMode, setPaymentMode] = useState<PayMode>(tx.paymentMode ?? "cash");
   const [date, setDate] = useState(toLocalISO(tx.date));
   const [isRecurring, setIsRecurring] = useState(tx.isRecurring);
+  const [cards, setCards] = useState<CardOption[] | null>(null);
+  const [cardId, setCardId] = useState(tx.accountId ?? "");
+
+  // The cards are only needed once "Credit card" is the choice.
+  useEffect(() => {
+    if (paymentMode !== "credit_card" || cards) return;
+    let live = true;
+    getCreditCards().then((list) => {
+      if (!live) return;
+      setCards(list);
+      // Entries saved without a card were counted on the default one.
+      setCardId((current) =>
+        list.some((c) => c._id === current) ? current : (list.find((c) => c.isDefault) ?? list[0])?._id ?? ""
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [paymentMode, cards]);
 
   const options = useMemo(() => {
     const list = categoriesForType(allCategories, type === "income" ? "income" : "expense");
@@ -128,6 +150,7 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
         note: note.trim(),
         counterparty: counterparty.trim(),
         paymentMode,
+        accountId: paymentMode === "credit_card" ? cardId || null : null,
         isRecurring,
         ...(newDate ? { date: newDate } : {}),
       });

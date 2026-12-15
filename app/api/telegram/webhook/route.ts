@@ -23,6 +23,7 @@ import {
 import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
 import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
 import { handleAccountCallback, handleAccountCommand } from "@/lib/telegram-account";
+import { handleCardCallback, withCardButton } from "@/lib/telegram-cards";
 import { handleReportCommand } from "@/lib/telegram-report";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
@@ -263,6 +264,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      if (await handleCardCallback(user, chatId, messageId, callbackQueryId, data, cq.message?.text)) {
+        return NextResponse.json({ ok: true });
+      }
+
       if (data.startsWith("cm:")) {
         await handleCategoryCallback(user, chatId, messageId, callbackQueryId, data);
         return NextResponse.json({ ok: true });
@@ -326,7 +331,7 @@ export async function POST(req: NextRequest) {
               alert,
             }),
             // Category was just chosen by hand, so only offer Undo.
-            { reply_markup: buildUndoOnlyKeyboard(expenseId) }
+            { reply_markup: await withCardButton(user._id, buildUndoOnlyKeyboard(expenseId), expenseId) }
           );
           await answerCallbackQuery(callbackQueryId, `Category updated to ${categoryDisplay}!`);
         } else {
@@ -364,7 +369,7 @@ export async function POST(req: NextRequest) {
             chatId,
             messageId,
             confirmationText(updatedTx.amount, label, freshCats, todayTotal),
-            { reply_markup: buildUndoOnlyKeyboard(expenseId) }
+            { reply_markup: await withCardButton(user._id, buildUndoOnlyKeyboard(expenseId), expenseId) }
           );
         }
         await answerCallbackQuery(callbackQueryId, `Created ${label}`);
@@ -764,7 +769,7 @@ export async function POST(req: NextRequest) {
           income: isIncome,
           alert,
         }),
-        { reply_markup: buildResolvedKeyboard(txId) }
+        { reply_markup: await withCardButton(user._id, buildResolvedKeyboard(txId), txId) }
       );
     } else {
       const prefix = isIncome ? "+" : "";

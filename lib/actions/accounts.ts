@@ -46,6 +46,11 @@ export async function getAccounts(): Promise<AccountView[]> {
     .sort({ isDefault: -1, createdAt: 1 })
     .lean();
 
+  // Spending on a credit card with no card chosen belongs to the default card,
+  // or the oldest one. Counting it on every card showed one purchase N times.
+  const cardsOnly = accounts.filter((a) => a.type === "credit_card");
+  const fallbackCardId = String((cardsOnly.find((a) => a.isDefault) ?? cardsOnly[0])?._id ?? "");
+
   const views: AccountView[] = [];
   for (const acc of accounts) {
     const base: AccountView = {
@@ -73,8 +78,9 @@ export async function getAccounts(): Promise<AccountView[]> {
             date: { $gte: cycleStart },
             $or: [
               { accountId: acc._id },
-              // fall back to generic credit_card spend when no per-card link
-              { accountId: { $exists: false }, paymentMode: "credit_card" },
+              ...(String(acc._id) === fallbackCardId
+                ? [{ accountId: { $exists: false }, paymentMode: "credit_card" }]
+                : []),
             ],
           },
         },
@@ -95,6 +101,24 @@ export async function getAccounts(): Promise<AccountView[]> {
   }
 
   return views;
+}
+
+export interface CardOption {
+  _id: string;
+  name: string;
+  last4?: string;
+  isDefault: boolean;
+}
+
+/** Just the credit cards, for pickers. No spend figures, so it's cheap. */
+export async function getCreditCards(): Promise<CardOption[]> {
+  const userObjectId = await ensureUserInDb();
+  if (!userObjectId) return [];
+  const cards = await Account.find({ userId: userObjectId, type: "credit_card", archived: false })
+    .sort({ isDefault: -1, createdAt: 1 })
+    .select("name last4 isDefault")
+    .lean();
+  return cards.map((c) => ({ _id: String(c._id), name: c.name, last4: c.last4, isDefault: c.isDefault }));
 }
 
 export async function createAccount(data: {
@@ -136,24 +160,57 @@ export async function createAccount(data: {
 
 export async function updateAccount(
   id: string,
-  data: Partial<{
-    name: string;
-    creditLimit: number;
-    billingCycleDay: number;
-    dueDay: number;
-    last4: string;
-    isDefault: boolean;
-  }>
+  data: {
+    name?: string;
+    /** null clears the field. */
+    creditLimit?: number | null;
+    billingCycleDay?: number | null;
+    dueDay?: number | null;
+    last4?: string | null;
+    isDefault?: boolean;
+  }
 ) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { success: false, error: "Unauthorized" };
 
   try {
-    if (data.isDefault) {
-      await Account.updateMany({ userId: userObjectId }, { $set: { isDefault: false } });
+    const set: Record<string, unknown> = {};
+    const unset: Record<string, 1> = {};
+    if (data.name !== undefined) {
+      const name = data.name.trim();
+      if (!name) return { success: false, error: "Give it a name." };
+      set.name = name;
     }
-    await Account.updateOne({ _id: id, userId: userObjectId }, { $set: data });
+    const field = (key: "creditLimit" | "billingCycleDay" | "dueDay" | "last4", value: unknown) => {
+      if (value === undefined) return;
+      if (value === null || value === "") unset[key] = 1;
+      else set[key] = key === "creditLimit" ? round2(Number(value)) : value;
+    };
+    field("creditLimit", data.creditLimit);
+    field("billingCycleDay", data.billingCycleDay);
+    field("dueDay", data.dueDay);
+    field("last4", data.last4);
+    for (const day of ["billingCycleDay", "dueDay"] as const) {
+      const v = set[day];
+      if (v !== undefined && !(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31)) {
+        return { success: false, error: "Days are 1 to 31." };
+      }
+    }
+    if (data.isDefault !== undefined) {
+      if (data.isDefault) {
+        // One default per kind, so a default bank doesn't unset the default card.
+        const mine = await Account.findOne({ _id: id, userId: userObjectId }).select("type").lean();
+        if (!mine) return { success: false, error: "Account not found." };
+        await Account.updateMany({ userId: userObjectId, type: mine.type }, { $set: { isDefault: false } });
+      }
+      set.isDefault = data.isDefault;
+    }
+    await Account.updateOne(
+      { _id: id, userId: userObjectId },
+      { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(unset).length ? { $unset: unset } : {}) }
+    );
     revalidatePath("/dashboard/accounts");
+    revalidatePath("/dashboard");
     return { success: true };
   } catch (error) {
     return { success: false, error: errorMessage(error) || "Failed to update account." };

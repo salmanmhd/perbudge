@@ -23,6 +23,7 @@ interface Transaction {
   category: string;
   type: "income" | "expense" | "transfer";
   paymentMode?: "cash" | "credit_card";
+  accountId?: string;
   note?: string;
   counterparty?: string;
   date: string;

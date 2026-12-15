@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import {
   createAccount,
+  updateAccount,
   archiveAccount,
   type AccountView,
 } from "@/lib/actions/accounts";
@@ -21,6 +22,7 @@ import {
   Banknote,
   Loader2,
   Trash2,
+  Pencil,
   AlertTriangle,
 } from "lucide-react";
 
@@ -115,7 +117,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                         )}
                       </div>
                     </div>
-                    <DeleteAccountButton id={c._id} onDone={() => router.refresh()} />
+                    <AccountActions account={c} onDone={() => router.refresh()} />
                   </div>
 
                   <div className="mt-5 flex items-center gap-4">
@@ -175,7 +177,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
               return (
                 <div
                   key={a._id}
-                  className="flex items-center gap-3 p-4 hover:bg-muted/40 transition-colors"
+                  className="group flex items-center gap-3 p-4 hover:bg-muted/40 transition-colors"
                 >
                   <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
                     <Icon className="h-4 w-4 text-muted-foreground" />
@@ -187,7 +189,7 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                       {a.isDefault ? " · default" : ""}
                     </p>
                   </div>
-                  <DeleteAccountButton id={a._id} onDone={() => router.refresh()} />
+                  <AccountActions account={a} onDone={() => router.refresh()} />
                 </div>
               );
             })}
@@ -216,6 +218,167 @@ function EmptyRow({
   );
 }
 
+function AccountActions({ account, onDone }: { account: AccountView; onDone: () => void }) {
+  return (
+    <div className="flex items-center gap-3">
+      <EditAccountButton account={account} onDone={onDone} />
+      <DeleteAccountButton id={account._id} onDone={onDone} />
+    </div>
+  );
+}
+
+function EditAccountButton({ account, onDone }: { account: AccountView; onDone: () => void }) {
+  return (
+    <ResponsiveModal
+      title={account.type === "credit_card" ? "Edit card" : "Edit account"}
+      description={account.name}
+      trigger={
+        <button
+          type="button"
+          aria-label={`Edit ${account.name}`}
+          className="p-2 -m-2 text-muted-foreground hover:text-foreground transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+      }
+    >
+      {(close) => <EditAccountForm account={account} close={close} onDone={onDone} />}
+    </ResponsiveModal>
+  );
+}
+
+function EditAccountForm({
+  account,
+  close,
+  onDone,
+}: {
+  account: AccountView;
+  close: () => void;
+  onDone: () => void;
+}) {
+  const isCard = account.type === "credit_card";
+  const [name, setName] = useState(account.name);
+  const [creditLimit, setCreditLimit] = useState(account.creditLimit ? String(account.creditLimit) : "");
+  const [last4, setLast4] = useState(account.last4 ?? "");
+  const [billingCycleDay, setBillingCycleDay] = useState(
+    account.billingCycleDay ? String(account.billingCycleDay) : ""
+  );
+  const [dueDay, setDueDay] = useState(account.dueDay ? String(account.dueDay) : "");
+  const [isDefault, setIsDefault] = useState(account.isDefault);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        setError(null);
+        const res = await updateAccount(account._id, {
+          name,
+          isDefault,
+          ...(isCard
+            ? {
+                creditLimit: creditLimit ? Number(creditLimit) : null,
+                last4: last4 || null,
+                billingCycleDay: billingCycleDay ? Number(billingCycleDay) : null,
+                dueDay: dueDay ? Number(dueDay) : null,
+              }
+            : {}),
+        });
+        if (res.success) {
+          close();
+          onDone();
+        } else {
+          setError(res.error || "Couldn't save changes");
+          setSaving(false);
+        }
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="edit-acc-name">Name</Label>
+        <Input id="edit-acc-name" value={name} onChange={(e) => setName(e.target.value)} className="h-11" />
+      </div>
+
+      {isCard && (
+        <div className="space-y-4 rounded-2xl bg-muted/40 p-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="edit-cc-limit">Credit limit</Label>
+              <Input
+                id="edit-cc-limit"
+                inputMode="numeric"
+                value={creditLimit}
+                onChange={(e) => setCreditLimit(sanitizeAmountInput(e.target.value))}
+                placeholder="200000"
+                className="h-11 font-mono"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-cc-last4">Last 4</Label>
+              <Input
+                id="edit-cc-last4"
+                inputMode="numeric"
+                maxLength={4}
+                value={last4}
+                onChange={(e) => setLast4(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="4242"
+                className="h-11 font-mono"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-cc-bill">Statement day</Label>
+              <Input
+                id="edit-cc-bill"
+                inputMode="numeric"
+                value={billingCycleDay}
+                onChange={(e) => setBillingCycleDay(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
+                placeholder="1–31"
+                className="h-11 font-mono"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-cc-due">Due day</Label>
+              <Input
+                id="edit-cc-due"
+                inputMode="numeric"
+                value={dueDay}
+                onChange={(e) => setDueDay(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
+                placeholder="1–31"
+                className="h-11 font-mono"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={isDefault}
+          onChange={(e) => setIsDefault(e.target.checked)}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span>
+          {isCard ? "Default card" : "Default account"}
+          {isCard && (
+            <span className="block text-xs text-muted-foreground">
+              Credit-card spending with no card chosen is counted here.
+            </span>
+          )}
+        </span>
+      </label>
+
+      {error && <p className="text-sm text-destructive">{error}</p>}
+
+      <Button type="submit" className="w-full h-12 rounded-xl text-base" disabled={saving || !name.trim()}>
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
+      </Button>
+    </form>
+  );
+}
+
 function DeleteAccountButton({ id, onDone }: { id: string; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -228,7 +391,7 @@ function DeleteAccountButton({ id, onDone }: { id: string; onDone: () => void })
         await archiveAccount(id);
         onDone();
       }}
-      className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive transition-all p-1 -m-1"
+      className="p-2 -m-2 text-muted-foreground hover:text-destructive transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
     >
       {busy ? (
         <Loader2 className="h-4 w-4 animate-spin" />
