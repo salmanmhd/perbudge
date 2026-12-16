@@ -5,6 +5,8 @@ export interface ParsedExpense {
   date: Date;
   /** Message started with "+", e.g. "+5000 salary". */
   isIncome: boolean;
+  /** "@axis" or "@cc": the credit card it was paid with. */
+  cardHint: string | null;
 }
 
 /**
@@ -15,6 +17,7 @@ export interface ParsedExpense {
  * - "150 coffee #food" -> amount: 150, description: "coffee", category: "food"
  * - "500 petrol #travel yest" -> amount: 500, description: "petrol", category: "travel", date: yesterday
  * - "1200 wifi #bills 18/10" -> amount: 1200, description: "wifi", category: "bills", date: Oct 18
+ * - "450 swiggy @axis" -> paid with the card whose name starts with "axis" ("@cc" = default card)
  */
 export function parseExpenseMessage(
   text: string,
@@ -70,6 +73,15 @@ export function parseExpenseMessage(
     remaining = remaining.replace(categoryMatch[0], " ");
   }
 
+  // 3b. Credit card: @name, @last4 or @cc. Needs a space before it, so an
+  // address like "pay@bank" in a description is left alone.
+  let cardHint: string | null = null;
+  const cardMatch = remaining.match(/(?:^|\s)@(\w+)/);
+  if (cardMatch) {
+    cardHint = cardMatch[1].toLowerCase();
+    remaining = remaining.replace(cardMatch[0], " ");
+  }
+
   // 4. Amount extraction: match currency symbol + number or plain number
   // Notice we check after stripping DD/MM so date slashes aren't parsed as amount
   const amountRegex = /(?:^|\s)(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)(?!\S)/i;
@@ -103,5 +115,6 @@ export function parseExpenseMessage(
     categoryName,
     date,
     isIncome,
+    cardHint,
   };
 }

@@ -36,6 +36,29 @@ export async function withCardButton(
   return { inline_keyboard: rows };
 }
 
+/**
+ * The card a message named: "@cc" or "@card" is the default card, otherwise the
+ * card whose last 4 digits match or whose name starts with (or contains) the
+ * text. null when there is no such card.
+ */
+export async function findCardByHint(userId: mongoose.Types.ObjectId, hint: string) {
+  const cards = await Account.find({ userId, type: "credit_card", archived: false })
+    .sort({ isDefault: -1, createdAt: 1 })
+    .lean();
+  if (!cards.length) return null;
+  if (hint === "cc" || hint === "card") return cards[0];
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const h = norm(hint);
+  return (
+    cards.find((c) => c.last4 === hint) ??
+    cards.find((c) => norm(c.name).startsWith(h)) ??
+    cards.find((c) => norm(c.name).includes(h)) ??
+    null
+  );
+}
+
+export { cardLabel };
+
 /** The buttons an entry shows once it is saved. */
 function entryKeyboard(txId: string): InlineKeyboardMarkup {
   return {

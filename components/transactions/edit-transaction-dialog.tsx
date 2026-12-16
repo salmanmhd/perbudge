@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
@@ -12,7 +12,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { useCategories } from "@/components/categories/categories-provider";
 import { categoriesForType, findCategory } from "@/lib/categories";
 import { updateTransaction } from "@/lib/actions/transaction-db";
-import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
+import { useCreditCards, pickCard } from "@/hooks/use-credit-cards";
 
 type TxType = "income" | "expense" | "transfer";
 type PayMode = "cash" | "credit_card";
@@ -93,25 +93,10 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
   const [paymentMode, setPaymentMode] = useState<PayMode>(tx.paymentMode ?? "cash");
   const [date, setDate] = useState(toLocalISO(tx.date));
   const [isRecurring, setIsRecurring] = useState(tx.isRecurring);
-  const [cards, setCards] = useState<CardOption[] | null>(null);
-  const [cardId, setCardId] = useState(tx.accountId ?? "");
-
-  // The cards are only needed once "Credit card" is the choice.
-  useEffect(() => {
-    if (paymentMode !== "credit_card" || cards) return;
-    let live = true;
-    getCreditCards().then((list) => {
-      if (!live) return;
-      setCards(list);
-      // Entries saved without a card were counted on the default one.
-      setCardId((current) =>
-        list.some((c) => c._id === current) ? current : (list.find((c) => c.isDefault) ?? list[0])?._id ?? ""
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, [paymentMode, cards]);
+  const [chosenCard, setChosenCard] = useState(tx.accountId ?? "");
+  const { cards, failed: cardsFailed, retry: retryCards } = useCreditCards(paymentMode === "credit_card");
+  // Entries saved without a card were counted on the default one.
+  const cardId = pickCard(cards, chosenCard);
 
   const options = useMemo(() => {
     const list = categoriesForType(allCategories, type === "income" ? "income" : "expense");
@@ -247,6 +232,37 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
           />
         </div>
       </div>
+
+      {paymentMode === "credit_card" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-card">Which card?</Label>
+          {cards === null ? (
+            cardsFailed ? (
+              <button
+                type="button"
+                onClick={retryCards}
+                className="w-full rounded-xl bg-destructive/10 py-2.5 text-sm text-destructive"
+              >
+                Couldn&apos;t load your cards. Tap to retry
+              </button>
+            ) : (
+              <div className="h-11 animate-pulse rounded-xl bg-muted/60" />
+            )
+          ) : cards.length === 0 ? (
+            <p className="rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
+              No cards yet. Add one under Accounts &amp; Cards.
+            </p>
+          ) : (
+            <FormSelect
+              id="edit-card"
+              value={cardId}
+              onValueChange={setChosenCard}
+              options={cards.map((c) => ({ value: c._id, label: c.last4 ? `${c.name} ·${c.last4}` : c.name }))}
+              className="h-11"
+            />
+          )}
+        </div>
+      )}
 
       <label className="flex items-center gap-2 text-sm">
         <input

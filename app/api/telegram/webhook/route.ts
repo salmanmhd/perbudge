@@ -23,7 +23,7 @@ import {
 import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
 import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
 import { handleAccountCallback, handleAccountCommand } from "@/lib/telegram-account";
-import { handleCardCallback, withCardButton } from "@/lib/telegram-cards";
+import { cardLabel, findCardByHint, handleCardCallback, withCardButton } from "@/lib/telegram-cards";
 import { handleReportCommand } from "@/lib/telegram-report";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
 import {
@@ -742,13 +742,22 @@ export async function POST(req: NextRequest) {
 
     const fallbackLabel = findCategory(userCats, "others")?.label || "Others";
 
+    // "@axis" / "@cc": paid with a credit card (expenses only).
+    const card = parsed.cardHint && !isIncome ? await findCardByHint(user._id, parsed.cardHint) : null;
+    const cardLine = card
+      ? `\n💳 ${cardLabel(card)}`
+      : parsed.cardHint && !isIncome
+        ? `\n❓ No card "${parsed.cardHint}". Tap 💳 Card to pick one.`
+        : "";
+
     // Insert into Database scoped strictly by user._id
     const newTx = await Transaction.create({
       userId: user._id,
       amount: parsed.amount,
       category: resolvedCategory || fallbackLabel,
       type: kind,
-      paymentMode: "cash",
+      paymentMode: card ? "credit_card" : "cash",
+      accountId: card?._id,
       note: parsed.description,
       date: parsed.date,
       tags: [],
@@ -768,7 +777,7 @@ export async function POST(req: NextRequest) {
         confirmationText(parsed.amount, newTx.category, userCats, todayTotal, {
           income: isIncome,
           alert,
-        }),
+        }) + cardLine,
         { reply_markup: await withCardButton(user._id, buildResolvedKeyboard(txId), txId) }
       );
     } else {
@@ -778,7 +787,7 @@ export async function POST(req: NextRequest) {
         : "Pick a category:";
       sent = await sendTelegramMessage(
         chatId,
-        `${prefix}${inr(parsed.amount)} · ${parsed.description}\n${prompt}`,
+        `${prefix}${inr(parsed.amount)} · ${parsed.description}${cardLine}\n${prompt}`,
         {
           reply_markup: buildCategoryPickerKeyboard(txId, userCats, {
             kind,

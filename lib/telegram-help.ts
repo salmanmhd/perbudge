@@ -42,12 +42,17 @@ const TOPIC_TEXT: Record<Topic, string> = {
     "• 150 coffee #food\n" +
     "• 1200 wifi #bills\n" +
     "A #tag that doesn't exist yet offers a button to create it.\n\n" +
+    "Paid by credit card? Add @ and the card:\n" +
+    "• 450 swiggy @axis  (matches the card's name or last 4)\n" +
+    "• 450 swiggy @cc  (your default card)\n" +
+    "Or tap 💳 Card under the saved entry.\n\n" +
     "Change the date:\n" +
     "• 500 petrol yest  (also: yesterday, -1d)\n" +
     "• 1200 wifi 18/10  (18 Oct this year)\n" +
     "• 3000 rent 01/11/2026\n\n" +
     "After saving you get buttons:\n" +
     "• Category to change it\n" +
+    "• 💳 Card to pick the credit card\n" +
     "• ↩️ Undo to delete it\n" +
     "Only the latest message keeps its buttons.",
 

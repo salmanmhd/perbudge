@@ -167,6 +167,11 @@ export function TelegramSettings({ initialLinked }: TelegramSettingsProps) {
                   yesterday
                 </li>
                 <li>
+                  <code className="text-foreground font-mono">450 swiggy @axis</code> — paid by that
+                  credit card (<code className="text-foreground font-mono">@cc</code> = default card).
+                  Or tap 💳 Card under the saved entry
+                </li>
+                <li>
                   <code className="text-foreground font-mono">/today</code> or{" "}
                   <code className="text-foreground font-mono">/month</code> — instant summary
                 </li>

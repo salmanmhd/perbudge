@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createTransaction } from "@/lib/actions/transaction-db";
 import { newEntryId, queueEntry, readDevice } from "@/lib/offline/outbox";
-import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
+import { useCreditCards, pickCard } from "@/hooks/use-credit-cards";
 import { parseTransactionNLP } from "@/app/actions/transaction";
 import { categoriesForType } from "@/lib/categories";
 import { useCategories } from "@/components/categories/categories-provider";
@@ -74,7 +74,6 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   const [category, setCategory] = useState("");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [accountId, setAccountId] = useState<string>("");
-  const [cards, setCards] = useState<CardOption[]>([]);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState(false);
   const noteRef = useRef<HTMLInputElement>(null);
@@ -85,22 +84,10 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
   /** The last entry is waiting on this device for a connection. */
   const [keptOffline, setKeptOffline] = useState(false);
 
-  // Load the user's credit cards the first time a card is chosen, and start on
-  // the default one. The picker below can still switch.
-  useEffect(() => {
-    if (paymentMode !== "credit_card" || cards.length > 0) return;
-    let live = true;
-    getCreditCards().then((list) => {
-      if (!live) return;
-      setCards(list);
-      setAccountId((current) =>
-        list.some((c) => c._id === current) ? current : (list.find((c) => c.isDefault) ?? list[0])?._id ?? ""
-      );
-    });
-    return () => {
-      live = false;
-    };
-  }, [paymentMode, cards.length]);
+  // The cards load as soon as the form opens, so the list is ready when
+  // "Credit Card" is tapped. It starts on the default card; the picker switches.
+  const { cards, failed: cardsFailed, retry: retryCards } = useCreditCards(open);
+  const cardId = pickCard(cards, accountId);
 
   // ── NLP State ──
   const [nlpMode, setNlpMode] = useState(false);
@@ -190,7 +177,7 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
       category,
       type,
       paymentMode,
-      accountId: paymentMode === "credit_card" && accountId ? accountId : undefined,
+      accountId: paymentMode === "credit_card" && cardId ? cardId : undefined,
       note: note.trim(),
       counterparty: aiExtras.counterparty || undefined,
       isRecurring: aiExtras.isRecurring,
@@ -527,40 +514,55 @@ export function QuickAddDrawer({ children, triggerShortcut }: QuickAddDrawerProp
             </div>
           </div>
 
-          {/* Card picker (only when Credit Card + cards exist) */}
-          {paymentMode === "credit_card" && cards.length > 0 && (
+          {/* Card picker */}
+          {paymentMode === "credit_card" && (
             <div className="space-y-2">
-              <label className="text-sm font-medium text-muted-foreground">
-                Which card?
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {cards.map((c) => (
+              <label className="text-sm font-medium text-muted-foreground">Which card?</label>
+              {cards === null ? (
+                cardsFailed ? (
                   <button
-                    key={c._id}
                     type="button"
-                    onClick={() => setAccountId(c._id)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
-                      accountId === c._id
-                        ? "bg-primary/15 text-primary ring-2 ring-primary"
-                        : "bg-muted/50 text-muted-foreground hover:bg-muted"
-                    }`}
+                    onClick={retryCards}
+                    className="w-full rounded-xl bg-destructive/10 py-2.5 text-sm text-destructive"
                   >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    {c.name}
-                    {c.last4 ? (
-                      <span className="font-mono text-xs opacity-70">
-                        ·{c.last4}
-                      </span>
-                    ) : null}
+                    Couldn&apos;t load your cards. Tap to retry
                   </button>
-                ))}
-              </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <div className="h-10 flex-1 animate-pulse rounded-xl bg-muted/60" />
+                    <div className="h-10 flex-1 animate-pulse rounded-xl bg-muted/60" />
+                  </div>
+                )
+              ) : cards.length === 0 ? (
+                <p className="rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
+                  No cards yet. Add one under Accounts &amp; Cards.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {cards.map((c) => (
+                    <button
+                      key={c._id}
+                      type="button"
+                      onClick={() => setAccountId(c._id)}
+                      className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-all ${
+                        cardId === c._id
+                          ? "bg-primary/15 text-primary ring-2 ring-primary"
+                          : "bg-muted/50 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      {c.name}
+                      {c.last4 ? <span className="font-mono text-xs opacity-70">·{c.last4}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
           {/* Credit-score warning: where this entry would put the chosen card */}
           {type === "expense" && paymentMode === "credit_card" && (() => {
-            const card = cards.find((c) => c._id === accountId);
+            const card = cards?.find((c) => c._id === cardId);
             const amt = parseFloat(amount);
             if (!card?.creditLimit || !(amt > 0)) return null;
             const pct = Math.round(((card.used + amt) / card.creditLimit) * 100);
