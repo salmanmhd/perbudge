@@ -38,6 +38,19 @@ const ACCOUNT_TYPES: { value: AccountType; label: string; icon: typeof Wallet }[
   { value: "wallet", label: "Wallet", icon: Wallet },
 ];
 
+/** Whole rupees: derived balances can carry stray paise (₹4,994.7). */
+const money = (n: number) => formatINR(Math.round(n));
+const compact = (n: number) => formatINR(Math.round(n), { compact: true });
+
+function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] tracking-wide text-muted-foreground uppercase">{label}</dt>
+      <dd className={`font-mono text-sm font-medium ${warn ? "text-amber-500" : ""}`}>{value}</dd>
+    </div>
+  );
+}
+
 function utilizationTone(pct: number) {
   if (pct >= CARD_LIMIT_PCT) return { text: "text-destructive" };
   if (pct >= CARD_NEAR_PCT) return { text: "text-chart-2" };
@@ -58,62 +71,29 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
     <div className="space-y-6">
       <PageHeader
         icon={CreditCard}
-        eyebrow="Accounts & cards"
-        title={totalDue > 0 ? `${formatINR(totalDue)} on your cards this cycle` : "Your cards and accounts"}
-        subtitle="Cards, banks, and wallets, with live credit-card dues."
+        eyebrow="Cards & accounts"
+        title={totalDue > 0 ? `${money(totalDue)} on cards this cycle` : "Cards & accounts"}
       >
         <AddAccountButton onDone={() => router.refresh()} />
       </PageHeader>
 
-      {cards.some((c) => c.creditLimit && (c.utilizationPct ?? 0) >= CARD_NEAR_PCT) && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-sm"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-          <p>
-            <span className="font-semibold">Keep cards under {CARD_LIMIT_PCT}% of their limit.</span>{" "}
-            <span className="text-muted-foreground">
-              Using more than that can lower your credit score.{" "}
-              {cards
-                .filter((c) => c.creditLimit && (c.utilizationPct ?? 0) >= CARD_NEAR_PCT)
-                .map((c) => `${c.name} is at ${c.utilizationPct}%`)
-                .join(", ")}
-              .
-            </span>
-          </p>
-        </div>
-      )}
-
       {totalLimit > 0 && (
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
-          <StatTile hero className="col-span-2 lg:col-span-1" icon={CreditCard} label="Due this cycle" value={formatINR(totalDue)} />
-          <StatTile icon={Landmark} label="Total credit limit" value={formatINR(totalLimit)} />
-          <StatTile icon={Wallet} label="Credit still free" value={formatINR(totalFree)} />
+          <StatTile hero className="col-span-2 lg:col-span-1" icon={CreditCard} label="This cycle" value={money(totalDue)} />
+          <StatTile icon={Landmark} label="Limit" value={compact(totalLimit)} />
+          <StatTile icon={Wallet} label="Free" value={compact(totalFree)} />
         </div>
       )}
 
       {/* Credit cards */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-medium">
-            Credit Cards
-          </h2>
-          {totalDue > 0 && (
-            <span className="text-xs text-muted-foreground">
-              Total statement due{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {formatINR(totalDue)}
-              </span>
-            </span>
-          )}
-        </div>
+        <h2 className="text-base font-medium">Credit cards</h2>
 
         {cards.length === 0 ? (
           <EmptyRow
             icon={CreditCard}
             text="No credit cards yet"
-            hint="Add a card to track spending, utilization, and payment due dates."
+            hint="Add one to track spend, limit and due dates."
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -121,26 +101,32 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
               const pct = c.utilizationPct ?? 0;
               const tone = utilizationTone(pct);
               const due = c.nextDueISO ? daysUntil(new Date(c.nextDueISO)) : null;
+              const flag = !c.creditLimit ? null : pct >= CARD_LIMIT_PCT ? "over" : pct >= CARD_NEAR_PCT ? "near" : null;
               return (
-                <div
-                  key={c._id}
-                  className="group relative translucent-surface p-5"
-                >
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                <div key={c._id} className="group relative translucent-surface p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                         <CreditCard className="h-4 w-4" />
                       </div>
-                      <div>
-                        <p className="font-semibold leading-tight">{c.name}</p>
-                        {c.last4 && (
-                          <p className="text-xs text-muted-foreground font-mono">
-                            •••• {c.last4}
-                          </p>
-                        )}
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold leading-tight">{c.name}</p>
+                        {c.last4 && <p className="font-mono text-xs text-muted-foreground">•••• {c.last4}</p>}
                       </div>
                     </div>
-                    <AccountActions account={c} onDone={() => router.refresh()} />
+                    <div className="flex shrink-0 items-center gap-3">
+                      {flag && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            flag === "over" ? "bg-destructive/15 text-destructive" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          <AlertTriangle className="h-3 w-3" />
+                          {flag === "over" ? "Over" : "Near"} {CARD_LIMIT_PCT}%
+                        </span>
+                      )}
+                      <AccountActions account={c} onDone={() => router.refresh()} />
+                    </div>
                   </div>
 
                   <div className="mt-5 flex items-center gap-4">
@@ -152,56 +138,32 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     ) : null}
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">This cycle</p>
-                      <p className="font-mono text-2xl font-medium">{formatINR(c.cycleSpend || 0)}</p>
-                      {c.creditLimit ? (
-                        <p className="font-mono text-xs text-muted-foreground">
-                          {formatINR(c.availableCredit ?? 0)} free of {formatINR(c.creditLimit)}
-                        </p>
-                      ) : null}
+                      <p className="font-mono text-2xl font-medium">{money(c.cycleSpend || 0)}</p>
                     </div>
                   </div>
 
-                  {c.creditLimit && pct >= CARD_NEAR_PCT ? (
-                    <p
-                      className={`mt-4 flex items-start gap-1.5 rounded-xl p-2.5 text-xs ${
-                        pct >= CARD_LIMIT_PCT ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                      }`}
-                    >
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {pct >= CARD_LIMIT_PCT
-                        ? `Over ${CARD_LIMIT_PCT}% of the limit. Spending more can lower your credit score.`
-                        : `Near ${CARD_LIMIT_PCT}% of the limit. Going over can lower your credit score.`}
-                    </p>
-                  ) : null}
+                  <dl className="mt-5 grid grid-cols-3 gap-2 border-t border-border/50 pt-4">
+                    <Stat label="Free" value={c.creditLimit ? compact(c.availableCredit ?? 0) : "–"} />
+                    <Stat label="Limit" value={c.creditLimit ? compact(c.creditLimit) : "–"} />
+                    <Stat
+                      label="Due"
+                      value={due === null ? "–" : due < 0 ? `${-due}d late` : due === 0 ? "Today" : `${due}d`}
+                      warn={due !== null && due <= 5}
+                    />
+                  </dl>
 
-                  {c.emiMonthly ? (
-                    <p className="mt-4 text-xs text-muted-foreground">
-                      {c.emiCount} {c.emiCount === 1 ? "EMI" : "EMIs"} on this card ·{" "}
-                      <span className="font-mono font-medium text-foreground">{formatINR(c.emiMonthly)}</span> / month
-                      {c.emiOutstanding ? (
-                        <>
-                          {" "}· <span className="font-mono font-medium text-foreground">{formatINR(c.emiOutstanding)}</span>{" "}
-                          still to pay, held against the limit
-                        </>
-                      ) : null}
-                    </p>
-                  ) : null}
-
-                  {due !== null && (
-                    <div className="mt-4 flex items-center gap-1.5 text-xs">
-                      {due <= 5 ? (
-                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-                      ) : null}
-                      <span className="text-muted-foreground">
-                        Payment due{" "}
-                        {due === 0
-                          ? "today"
-                          : due < 0
-                          ? `${Math.abs(due)}d overdue`
-                          : `in ${due} day${due === 1 ? "" : "s"}`}
+                  {c.emiCount ? (
+                    <div className="mt-3 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2 text-xs">
+                      <span className="text-muted-foreground">EMI ×{c.emiCount}</span>
+                      <span className="font-mono font-medium">
+                        {money(c.emiMonthly ?? 0)}
+                        <span className="font-sans text-muted-foreground">/mo</span>
+                      </span>
+                      <span className="ml-auto font-mono font-medium">
+                        {money(c.emiOutstanding ?? 0)} <span className="font-sans text-muted-foreground">left</span>
                       </span>
                     </div>
-                  )}
+                  ) : null}
                 </div>
               );
             })}
