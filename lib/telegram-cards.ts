@@ -10,8 +10,11 @@ import {
   answerCallbackQuery,
   editTelegramMessageText,
   editTelegramReplyMarkup,
+  sendTelegramMessage,
   type InlineKeyboardMarkup,
 } from "@/lib/telegram";
+import { computeCardUsage, CARD_LIMIT_PCT, CARD_NEAR_PCT } from "@/lib/card-usage";
+import { daysUntil, formatINR, nextDueDate } from "@/lib/finance";
 
 const CARD_LINE = /\n💳 [^\n]*$/;
 
@@ -160,5 +163,54 @@ export async function handleCardCallback(
     return true;
   }
   await apply(card);
+  return true;
+}
+
+const money = (n: number) => formatINR(Math.round(n));
+const compact = (n: number) => formatINR(Math.round(n), { compact: true });
+
+/** Handles /card (or /cards): every credit card with its numbers. Returns true when handled. */
+export async function handleCardCommand(
+  user: { _id: mongoose.Types.ObjectId },
+  chatId: number,
+  command: string,
+  appUrl: string
+): Promise<boolean> {
+  if (command !== "/card" && command !== "/cards") return false;
+
+  const open: InlineKeyboardMarkup | undefined = appUrl.startsWith("https://")
+    ? { inline_keyboard: [[{ text: "Open Accounts & Cards", url: `${appUrl}/dashboard/accounts` }]] }
+    : undefined;
+
+  const cards = await computeCardUsage(user._id);
+  if (!cards.length) {
+    await sendTelegramMessage(chatId, "No credit cards yet. Add one under Accounts & Cards.", { reply_markup: open });
+    return true;
+  }
+
+  const blocks = cards.map((c) => {
+    const pct = c.utilizationPct;
+    const flag =
+      pct === undefined ? "" : pct >= CARD_LIMIT_PCT ? `  ⚠️ over ${CARD_LIMIT_PCT}%` : pct >= CARD_NEAR_PCT ? `  ⚠️ near ${CARD_LIMIT_PCT}%` : "";
+    const lines = [`${cardLabel(c)}${flag}`];
+    lines.push(
+      c.creditLimit
+        ? `${money(c.cycleSpend)} this cycle · ${pct}% of ${compact(c.creditLimit)} used`
+        : `${money(c.cycleSpend)} this cycle`
+    );
+    const due = c.dueDay ? daysUntil(nextDueDate(c.dueDay)) : null;
+    const tail = [
+      c.availableCredit !== undefined ? `Free ${compact(c.availableCredit)}` : null,
+      due === null ? null : due < 0 ? `${-due}d overdue` : due === 0 ? "Due today" : `Due in ${due}d`,
+    ].filter(Boolean);
+    if (tail.length) lines.push(tail.join(" · "));
+    if (c.emiCount) lines.push(`EMI ×${c.emiCount} · ${money(c.emiMonthly ?? 0)}/mo · ${money(c.emiOutstanding)} left`);
+    return lines.join("\n");
+  });
+
+  const spent = cards.reduce((sum, c) => sum + c.cycleSpend, 0);
+  const free = cards.reduce((sum, c) => sum + (c.availableCredit ?? 0), 0);
+  const total = cards.length > 1 ? `\n\nTotal ${money(spent)} this cycle · ${compact(free)} free` : "";
+  await sendTelegramMessage(chatId, `💳 Your cards\n\n${blocks.join("\n\n")}${total}`, { reply_markup: open });
   return true;
 }
