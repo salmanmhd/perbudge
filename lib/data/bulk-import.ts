@@ -206,12 +206,15 @@ export async function addRows(userId: mongoose.Types.ObjectId, batchId: string, 
     }))
   );
   await remember(userId, batch, rows.map((r) => r.key), "imported");
+  // For the coverage view: what was handed over and what was already there.
+  await ImportBatch.updateOne({ _id: batch }, { $inc: { read: rows.length, skipped: Math.max(0, rows.length - added) } });
   return { added };
 }
 
 export async function excludeRows(userId: mongoose.Types.ObjectId, batchId: string, keys: string[]) {
   const batch = await ownBatch(userId, batchId);
   await remember(userId, batch, keys.map((k) => String(k).slice(0, 300)), "excluded");
+  await ImportBatch.updateOne({ _id: batch }, { $inc: { excluded: keys.length } });
 }
 
 /** Friends' money: recorded under Money Owed instead of as spending. */

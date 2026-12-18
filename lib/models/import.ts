@@ -8,6 +8,10 @@ export interface IImportBatch {
   /** The saved draft and month (YYYY-MM) this came from. */
   draftId?: mongoose.Types.ObjectId;
   month?: string;
+  /** Rows handed over, how many were already there, and how many were left out by choice. */
+  read?: number;
+  skipped?: number;
+  excluded?: number;
   /** Entries whose date was changed to the file's date. */
   redated: { txId: mongoose.Types.ObjectId; oldDate: Date; setKey: boolean }[];
   createdAt: Date;
@@ -27,6 +31,9 @@ const BatchSchema = new Schema<IImportBatch>(
     fileName: { type: String, required: true },
     draftId: { type: Schema.Types.ObjectId },
     month: { type: String },
+    read: { type: Number, default: 0 },
+    skipped: { type: Number, default: 0 },
+    excluded: { type: Number, default: 0 },
     redated: {
       type: [{ _id: false, txId: Schema.Types.ObjectId, oldDate: Date, setKey: Boolean }],
       default: [],
