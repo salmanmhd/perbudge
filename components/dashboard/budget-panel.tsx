@@ -238,11 +238,11 @@ function MoneyFlow({ plan, savingsRate }: { plan: BudgetPlan; savingsRate: numbe
         </summary>
         <div className="mt-3 space-y-1.5 text-sm">
           <FlowRow label="Income" value={plan.monthlyIncome} strong />
-          <FlowRow label="Fixed EMIs" value={-plan.monthlyEmiTotal} muted hint="from your loans" href="/dashboard/loans" />
+          <FlowRow label="Fixed EMIs" value={-plan.monthlyEmiTotal} muted hint="reserved once, even after you record it" href="/dashboard/loans" />
           <FlowRow label={`Savings goal (${plan.savingsTargetPct}%)`} value={-plan.savingsTargetAmount} muted />
           <div className="my-1.5 border-t border-border" />
           <FlowRow label="Everyday budget" value={disc} strong />
-          <FlowRow label="Spent so far" value={-spent} muted />
+          <FlowRow label="Spent so far" value={-spent} muted hint="not EMI payments" href="/dashboard/transactions?type=expense" />
           <div className="my-1.5 border-t border-border" />
           <FlowRow label="Safe to spend" value={safe} strong tone={safe >= 0 ? "good" : "bad"} />
           <p className="pt-1 text-xs text-muted-foreground">Projected savings rate {savingsRate}%</p>

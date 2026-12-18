@@ -64,6 +64,17 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           hero
           icon={Receipt}
           label="Spent"
+          href={`/dashboard/transactions?from=${s.fromISO.slice(0, 10)}&to=${s.toISO.slice(0, 10)}&type=expense`}
+          info={{
+            title: "Spent",
+            body: (
+              <>
+                <p>Every expense in this period, including EMI and bill payments you recorded.</p>
+                <p>Not counted: payments to a credit card&apos;s bill (the purchases were counted when you made them) and transfers.</p>
+                <p>Tap the figure to see the records.</p>
+              </>
+            ),
+          }}
           value={formatINR(s.expense)}
           sub={<Change now={s.expense} before={s.prev.expense} goodWhenUp={false} onHero />}
         />
@@ -71,6 +82,8 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           stack
           icon={Wallet}
           label="Income"
+          href={`/dashboard/transactions?from=${s.fromISO.slice(0, 10)}&to=${s.toISO.slice(0, 10)}&type=income`}
+          info={{ title: "Income", body: <p>Money received in this period, including settlements of money people owed you that you recorded. Tap the figure to see the records.</p> }}
           value={formatINR(s.income)}
           sub={<Change now={s.income} before={s.prev.income} goodWhenUp />}
         />
@@ -78,11 +91,19 @@ export function SummaryView({ s }: { s: PeriodSummary }) {
           stack
           icon={Scale}
           label="Net"
+          info={{ title: "Net", body: <p>Income minus spending for this period. If it is negative you spent more than came in. Transfers are left out.</p> }}
           tone={s.net >= 0 ? "good" : "bad"}
           value={`${s.net < 0 ? "−" : ""}${formatINR(Math.abs(s.net))}`}
           sub={s.savingsRate !== null ? `Saved ${s.savingsRate}% of income` : undefined}
         />
-        <StatTile stack icon={CalendarDays} label="Average a day" value={formatINR(s.avgPerDay)} sub="Spending" />
+        <StatTile
+          stack
+          icon={CalendarDays}
+          label="Average a day"
+          info={{ title: "Average a day", body: <p>Spending divided by the number of days in the period, not only the days you logged something.</p> }}
+          value={formatINR(s.avgPerDay)}
+          sub="Spending"
+        />
       </div>
 
       {/* Over time */}

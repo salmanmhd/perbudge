@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { Explain } from "@/components/dashboard/explain";
 import { cn } from "@/lib/utils";
 
 const TONE = {
@@ -16,6 +18,8 @@ export function StatTile({
   hero,
   tone,
   stack,
+  info,
+  href,
   className,
   children,
 }: {
@@ -27,6 +31,10 @@ export function StatTile({
   tone?: keyof typeof TONE;
   /** Puts the icon above the number on phones, for amounts that can run into lakhs. */
   stack?: boolean;
+  /** What the figure includes and leaves out. Shown from a small (i) beside the label. */
+  info?: { title: string; body: React.ReactNode };
+  /** Opens the records behind the figure. */
+  href?: string;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -48,17 +56,35 @@ export function StatTile({
           <Icon className="h-4 w-4" />
         </span>
         <div className="min-w-0 max-w-full">
-          <p className={cn("truncate text-xs", hero ? "text-white/75" : "text-muted-foreground")}>{label}</p>
-          <p
-            className={cn(
-              "truncate font-mono font-medium md:text-2xl",
-              // Crores still have to fit half a phone's width.
-              stack && typeof value === "string" && value.length > 11 ? "text-base sm:text-xl" : "text-xl",
-              !hero && tone && TONE[tone]
+          <div className="flex items-center gap-1">
+            <p className={cn("truncate text-xs", hero ? "text-white/75" : "text-muted-foreground")}>{label}</p>
+            {info && (
+              <Explain title={info.title} onHero={hero}>
+                {info.body}
+              </Explain>
             )}
-          >
-            {value}
-          </p>
+          </div>
+          {(() => {
+            const figure = (
+              <p
+                className={cn(
+                  "truncate font-mono font-medium md:text-2xl",
+                  // Crores still have to fit half a phone's width.
+                  stack && typeof value === "string" && value.length > 11 ? "text-base sm:text-xl" : "text-xl",
+                  !hero && tone && TONE[tone]
+                )}
+              >
+                {value}
+              </p>
+            );
+            return href ? (
+              <Link href={href} className="block underline-offset-4 hover:underline" aria-label={`${label}: see the records`}>
+                {figure}
+              </Link>
+            ) : (
+              figure
+            );
+          })()}
         </div>
       </div>
       {children}

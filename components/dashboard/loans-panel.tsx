@@ -66,8 +66,10 @@ export function LoansPanel({
 
       {active.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-          <StatTile hero icon={CalendarClock} label="Monthly EMIs" value={formatINR(monthlyTotal)} />
-          <StatTile icon={Landmark} label="Still to repay" value={formatINR(totalOutstanding)} />
+          <StatTile hero icon={CalendarClock} label="Monthly EMIs"
+          info={{ title: "Monthly EMIs", body: (<><p>The monthly amounts of your active loans, added up.</p><p>The budget reserves this once a month. An EMI you record is saved as an expense, but isn&apos;t counted again as everyday spending.</p></>) }} value={formatINR(monthlyTotal)} />
+          <StatTile icon={Landmark} label="Still to repay"
+          info={{ title: "Still to repay", body: <p>EMIs left times the monthly amount, for active loans. Interest is not recalculated, so it matches your schedule only if the EMI amount does.</p> }} value={formatINR(totalOutstanding)} />
           <StatTile className="col-span-2 md:col-span-1" icon={Check} label="Active loans" value={active.length} />
         </div>
       )}

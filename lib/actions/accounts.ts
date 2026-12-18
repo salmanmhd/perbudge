@@ -24,6 +24,8 @@ export interface AccountView {
   /** Paid towards the bill since the statement date, and what is still owed from spending. */
   paidThisCycle?: number;
   dueNow?: number;
+  /** The day the current cycle began, YYYY-MM-DD, for opening its records. */
+  cycleStartKey?: string;
   utilizationPct?: number;
   nextDueISO?: string;
   /** Credit cards: monthly total of the active EMIs charged to this card. */
@@ -66,6 +68,7 @@ export async function getAccounts(): Promise<AccountView[]> {
       cycleSpend: u.cycleSpend,
       paidThisCycle: u.paidThisCycle,
       dueNow: u.dueNow,
+      cycleStartKey: u.cycleStartKey,
       utilizationPct: u.utilizationPct,
       availableCredit: u.availableCredit,
       emiMonthly: u.emiMonthly,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,9 +82,37 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
 
       {totalLimit > 0 && (
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
-          <StatTile hero className="col-span-2 lg:col-span-1" icon={CreditCard} label="This cycle" value={money(totalDue)} />
-          <StatTile icon={Landmark} label="Limit" value={compact(totalLimit)} />
-          <StatTile icon={Wallet} label="Free" value={compact(totalFree)} />
+          <StatTile
+            hero
+            className="col-span-2 lg:col-span-1"
+            icon={CreditCard}
+            label="This cycle"
+            info={{
+              title: "This cycle",
+              body: (
+                <>
+                  <p>Spent on each credit card since its statement date, added up. Cards with no statement day use the 1st of the month.</p>
+                  <p>Bill payments you record lower what a card owes (shown on the card) but are not subtracted from this figure.</p>
+                </>
+              ),
+            }}
+            value={money(totalDue)}
+          />
+          <StatTile icon={Landmark} label="Limit" info={{ title: "Limit", body: <p>The credit limits you entered, added up. A card with no limit isn&apos;t included.</p> }} value={compact(totalLimit)} />
+          <StatTile
+            icon={Wallet}
+            label="Free"
+            info={{
+              title: "Free",
+              body: (
+                <>
+                  <p>Limit, minus what each card still owes from this cycle, minus the balance still to pay on EMIs charged to it.</p>
+                  <p>It is an estimate from what you recorded. It won&apos;t match the bank until every card payment and charge is entered.</p>
+                </>
+              ),
+            }}
+            value={compact(totalFree)}
+          />
         </div>
       )}
 
@@ -140,7 +169,17 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     ) : null}
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">This cycle</p>
-                      <p className="font-mono text-2xl font-medium">{money(c.cycleSpend || 0)}</p>
+                      {c.cycleStartKey ? (
+                        <Link
+                          href={`/dashboard/transactions?account=${c._id}&from=${c.cycleStartKey}&to=${todayISO()}`}
+                          className="font-mono text-2xl font-medium underline-offset-4 hover:underline"
+                          aria-label={`${c.name}: see this cycle's records`}
+                        >
+                          {money(c.cycleSpend || 0)}
+                        </Link>
+                      ) : (
+                        <p className="font-mono text-2xl font-medium">{money(c.cycleSpend || 0)}</p>
+                      )}
                       {(c.paidThisCycle ?? 0) > 0 && (
                         <p className="font-mono text-xs text-muted-foreground">
                           Paid {money(c.paidThisCycle ?? 0)} · {money(c.dueNow ?? 0)} to pay

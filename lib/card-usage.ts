@@ -9,6 +9,7 @@ import Account from "@/lib/models/account";
 import Transaction from "@/lib/models/transaction";
 import Loan from "@/lib/models/loan";
 import { loanOutstanding, round2 } from "@/lib/finance";
+import { istDateKey } from "@/lib/time";
 import { CARD_LIMIT_PCT, CARD_NEAR_PCT } from "@/lib/card-limits";
 
 export { CARD_LIMIT_PCT, CARD_NEAR_PCT };
@@ -21,6 +22,8 @@ export interface CardUsage {
   creditLimit?: number;
   billingCycleDay?: number;
   dueDay?: number;
+  /** The day this cycle began (statement date), YYYY-MM-DD India time. */
+  cycleStartKey: string;
   /** Spent since the statement date. */
   cycleSpend: number;
   /** Paid towards the card's bill since the statement date. */
@@ -118,6 +121,7 @@ export async function computeCardUsage(userId: mongoose.Types.ObjectId | string)
         creditLimit: card.creditLimit,
         billingCycleDay: card.billingCycleDay,
         dueDay: card.dueDay,
+        cycleStartKey: istDateKey(cycleStart),
         cycleSpend,
         paidThisCycle: round2(paidThisCycle),
         dueNow,
