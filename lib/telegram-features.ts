@@ -14,7 +14,6 @@ import {
   formatINR,
   ledgerOutstanding,
   loanOutstanding,
-  loanRemainingEmis,
   nextDueDate,
   round2,
 } from "@/lib/finance";
@@ -24,6 +23,7 @@ import { moneyTools, yearOverview } from "@/lib/ai/money-lookup";
 import { AI_NAME } from "@/lib/ai/persona";
 import { telegramSystem } from "@/lib/ai/prompts";
 import { istMonthStart, istParts, IST_TIMEZONE } from "@/lib/time";
+import { recordEmiPayment, settleOwedWithTransaction } from "@/lib/links";
 import {
   answerCallbackQuery,
   editTelegramMessageText,
@@ -52,6 +52,10 @@ async function loansView(userId: mongoose.Types.ObjectId): Promise<{
   keyboard: InlineKeyboardMarkup;
 }> {
   const loans = await Loan.find({ userId, status: "active" }).lean();
+  // EMIs already recorded this month need no button.
+  const paidIds = new Set(
+    (await Transaction.distinct("link.id", { userId, "link.kind": "loan", date: { $gte: istMonthStart(0) } })).map(String)
+  );
   if (loans.length === 0) {
     return {
       text: "No active loans or EMIs. Add them on the Loans page of the dashboard.",
@@ -65,12 +69,13 @@ async function loansView(userId: mongoose.Types.ObjectId): Promise<{
   const lines = [`EMIs: ${inr(monthly)}/month · ${inr(outstanding)} outstanding`, ""];
   const rows: InlineKeyboardMarkup["inline_keyboard"] = [];
   for (const l of loans) {
+    const done = paidIds.has(String(l._id));
     lines.push(
-      `• ${l.name}: ${inr(l.emiAmount)}, ${dueLabel(l.dueDay)} · ${l.emisPaid}/${l.tenureMonths} paid`
+      `• ${l.name}: ${inr(l.emiAmount)}, ${done ? "✓ paid this month" : dueLabel(l.dueDay)} · ${l.emisPaid}/${l.tenureMonths} paid`
     );
-    rows.push([{ text: `Paid ${l.name}`.slice(0, 60), callback_data: `emi:${String(l._id)}` }]);
+    if (!done) rows.push([{ text: `Paid ${l.name}`.slice(0, 60), callback_data: `emi:${String(l._id)}` }]);
   }
-  lines.push("", "Tap a button after an EMI is debited.");
+  lines.push("", "Tap a button after an EMI is debited. It is saved as an expense linked to the loan.");
   return { text: lines.join("\n"), keyboard: { inline_keyboard: rows } };
 }
 
@@ -270,21 +275,18 @@ export async function handleFeatureCallback(
   }
 
   if (action === "emi") {
-    const loan = await Loan.findOne({ _id: id, userId: user._id });
-    if (!loan || loan.emisPaid >= loan.tenureMonths) {
-      await answerCallbackQuery(callbackQueryId, "Loan not found or already fully paid.", true);
+    const res = await recordEmiPayment(user._id, id);
+    if (!res.ok) {
+      await answerCallbackQuery(callbackQueryId, res.error, true);
       return true;
     }
-    loan.emisPaid += 1;
-    if (loan.emisPaid >= loan.tenureMonths) loan.status = "closed";
-    await loan.save();
-    revalidatePath("/dashboard/loans");
-    revalidatePath("/dashboard");
+    revalidatePath("/dashboard", "layout");
 
-    const left = loanRemainingEmis(loan);
+    const loan = await Loan.findOne({ _id: id, userId: user._id });
+    const left = res.emisLeft;
     await answerCallbackQuery(
       callbackQueryId,
-      left === 0 ? `${loan.name} is fully paid off!` : `${loan.name}: ${left} EMIs left`,
+      left === 0 ? `${loan?.name ?? "Loan"} is fully paid off!` : `${loan?.name ?? "Loan"}: ${left} EMIs left · ${inr(res.amount)} saved`,
       left === 0
     );
     const v = await loansView(user._id);
@@ -297,11 +299,13 @@ export async function handleFeatureCallback(
     await answerCallbackQuery(callbackQueryId, "Already settled.", true);
     return true;
   }
-  entry.settledAmount = entry.amount;
-  entry.status = "settled";
-  await entry.save();
-  revalidatePath("/dashboard/owed");
-  revalidatePath("/dashboard");
+  // Settles it and records the money that moved, linked to the entry.
+  const settled = await settleOwedWithTransaction(user._id, id);
+  if (!settled.ok) {
+    await answerCallbackQuery(callbackQueryId, settled.error, true);
+    return true;
+  }
+  revalidatePath("/dashboard", "layout");
   await answerCallbackQuery(callbackQueryId, `Settled with ${entry.counterpartyName}`);
   const v = await owedView(user._id);
   if (messageId) await editTelegramMessageText(chatId, messageId, v.text, { reply_markup: v.keyboard });

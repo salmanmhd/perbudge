@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, ChevronLeft, ChevronRight, CreditCard } from "lucide-react";
+import { Trash2, ChevronLeft, ChevronRight, CreditCard, Link2 } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
 import { SwipeRow } from "@/components/dashboard/swipe-row";
 import { deleteTransaction } from "@/lib/actions/transaction-list";
@@ -24,6 +24,8 @@ interface Transaction {
   type: "income" | "expense" | "transfer";
   paymentMode?: "cash" | "credit_card";
   accountId?: string;
+  link?: { kind: string; id: string };
+  linkLabel?: string;
   note?: string;
   counterparty?: string;
   date: string;
@@ -202,6 +204,7 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                               .join(" · ")}
                             {/* Phones have no third column */}
                             {!named && tx.counterparty && <span className="md:hidden"> · {tx.counterparty}</span>}
+                            {tx.linkLabel && <span className="md:hidden normal-case text-primary"> · {tx.linkLabel}</span>}
                           </p>
                         </div>
                       </div>
@@ -217,6 +220,11 @@ export function TransactionTable({ transactions, total, totalPages, currentPage,
                       </p>
 
                       <p className="hidden min-w-0 items-center gap-2 text-xs text-muted-foreground md:flex">
+                        {tx.linkLabel && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary">
+                            <Link2 className="h-3 w-3" /> {tx.linkLabel}
+                          </span>
+                        )}
                         {tx.paymentMode === "credit_card" && (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5">
                             <CreditCard className="h-3 w-3" /> Card

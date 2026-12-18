@@ -7,11 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { FormSelect } from "@/components/ui/form-select";
+import { DatePicker } from "@/components/ui/date-picker";
 import { getCreditCards, type CardOption } from "@/lib/actions/accounts";
 import {
   createLoan,
   updateLoan,
   payEmi,
+  getLoanPayments,
   deleteLoan,
   type LoanView,
 } from "@/lib/actions/loans";
@@ -109,7 +111,6 @@ export function LoansPanel({
 }
 
 function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
-  const [paying, setPaying] = useState(false);
   const due = daysUntil(new Date(loan.nextDueISO));
   const isClosed = loan.status === "closed";
   const left = loan.remainingEmis;
@@ -177,6 +178,8 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
         </div>
       </div>
 
+      <LoanHistory loan={loan} />
+
       {/* Footer actions */}
       <div className="mt-4 flex items-center justify-between gap-2">
         {isClosed ? (
@@ -199,33 +202,7 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
         )}
 
         <div className="flex items-center gap-1">
-          {!isClosed && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={paying}
-              onClick={async () => {
-                setPaying(true);
-                try {
-                  const res = await payEmi(loan._id);
-                  if (!res.success) alert(res.error);
-                  else onDone();
-                } catch {
-                  alert("Failed to record EMI payment.");
-                } finally {
-                  setPaying(false);
-                }
-              }}
-            >
-              {paying ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <>
-                  <Check className="h-3.5 w-3.5" /> Pay EMI
-                </>
-              )}
-            </Button>
-          )}
+          {!isClosed && <PayEmiButton loan={loan} onDone={onDone} />}
           <EditLoanButton loan={loan} onDone={onDone} />
           <button
             aria-label="Delete loan"
@@ -240,6 +217,127 @@ function LoanCard({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Pay EMI: choose the amount and date, and it is saved as an expense linked to the loan. */
+function PayEmiButton({ loan, onDone }: { loan: LoanView; onDone: () => void }) {
+  return (
+    <ResponsiveModal
+      title={`Pay EMI · ${loan.name}`}
+      description={loan.cardName ? `Charged to ${loan.cardName}` : undefined}
+      trigger={
+        <Button size="sm" variant="outline">
+          <Check className="h-3.5 w-3.5" /> Pay EMI
+        </Button>
+      }
+    >
+      {(close) => <PayEmiForm loan={loan} close={close} onDone={onDone} />}
+    </ResponsiveModal>
+  );
+}
+
+function PayEmiForm({ loan, close, onDone }: { loan: LoanView; close: () => void; onDone: () => void }) {
+  const [amount, setAmount] = useState(String(loan.emiAmount));
+  const [date, setDate] = useState(todayISO());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<{ text: string; again: boolean } | null>(null);
+
+  const submit = async (force = false) => {
+    setSaving(true);
+    setError(null);
+    const res = await payEmi(loan._id, { amount: Number(amount), date, force });
+    if (res.success) {
+      close();
+      onDone();
+      return;
+    }
+    setError({ text: res.error || "Couldn't record the payment.", again: res.code === "already" });
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="pay-amount">Amount</Label>
+          <Input
+            id="pay-amount"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
+            className="h-11 font-mono"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="pay-date">Date</Label>
+          <DatePicker id="pay-date" value={date} onChange={setDate} disableFuture />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Saved as an expense linked to this loan. {loan.remainingEmis - 1 > 0 ? `${loan.remainingEmis - 1} left after this one.` : "This is the last one."}
+      </p>
+      {error && (
+        <div className="space-y-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          <p>{error.text}</p>
+          {error.again && (
+            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => submit(true)}>
+              Record another anyway
+            </Button>
+          )}
+        </div>
+      )}
+      <Button className="w-full h-12 rounded-xl text-base" disabled={saving || !(Number(amount) > 0)} onClick={() => submit(false)}>
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Record payment"}
+      </Button>
+    </div>
+  );
+}
+
+/** The dated payments recorded for a loan, loaded when opened. */
+function LoanHistory({ loan }: { loan: LoanView }) {
+  const [rows, setRows] = useState<{ id: string; date: string; amount: number; onCard: boolean }[] | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) getLoanPayments(loan._id).then(setRows);
+        }}
+        className="text-xs text-muted-foreground hover:text-foreground"
+      >
+        {open ? "Hide payments" : "Payments"}
+      </button>
+      {open && (
+        <div className="mt-2 space-y-1 text-xs">
+          {rows === null ? (
+            <div className="h-5 w-32 animate-pulse rounded bg-muted/60" />
+          ) : rows.length === 0 ? (
+            <p className="text-muted-foreground">None recorded yet. Pay EMI saves one.</p>
+          ) : (
+            <>
+              {rows.map((r) => (
+                <div key={r.id} className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{r.date}</span>
+                  <span className="font-mono font-medium">{formatINR(r.amount)}</span>
+                </div>
+              ))}
+              <a href={`/dashboard/transactions?link=loan:${loan._id}`} className="inline-block text-primary hover:underline">
+                See in transactions
+              </a>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   round2,
 } from "@/lib/finance";
 import { errorMessage } from "@/lib/errors";
+import { loanPayments, recordEmiPayment } from "@/lib/links";
 
 export interface LoanView {
   _id: string;
@@ -240,28 +241,30 @@ export async function updateLoan(id: string, data: LoanInput) {
 }
 
 /**
- * Record one EMI as paid: increments emisPaid and auto-closes the loan when
- * fully paid. Does NOT log an expense transaction — EMIs are already counted
- * as a fixed monthly commitment in the budget (money-flow), so logging one here
- * would double-count it. The "Pay EMI" button only advances loan progress.
+ * Record one EMI as paid. This adds a dated expense linked to the loan, so the
+ * payment shows in spending and in the loan's history, and the loan moves on.
+ * The budget already reserves the EMI each month, so a linked payment is left
+ * out of everyday spending there and nothing is counted twice.
  */
-export async function payEmi(id: string) {
+export async function payEmi(id: string, opts: { amount?: number; date?: string; force?: boolean } = {}) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { success: false, error: "Unauthorized" };
-
-  const loan = await Loan.findOne({ _id: id, userId: userObjectId });
-  if (!loan) return { success: false, error: "Loan not found" };
-  if (loan.emisPaid >= loan.tenureMonths) {
-    return { success: false, error: "All EMIs already paid" };
+  try {
+    const res = await recordEmiPayment(userObjectId, id, opts);
+    if (!res.ok) return { success: false, error: res.error, code: res.code };
+    revalidatePath("/dashboard", "layout");
+    return { success: true, amount: res.amount };
+  } catch (error) {
+    console.error("payEmi error:", error);
+    return { success: false, error: errorMessage(error) || "Couldn't record the payment." };
   }
+}
 
-  loan.emisPaid += 1;
-  if (loan.emisPaid >= loan.tenureMonths) loan.status = "closed";
-  await loan.save();
-
-  revalidatePath("/dashboard/loans");
-  revalidatePath("/dashboard");
-  return { success: true };
+/** The payments recorded against a loan, newest first. */
+export async function getLoanPayments(id: string) {
+  const userObjectId = await ensureUserInDb();
+  if (!userObjectId) return [];
+  return loanPayments(userObjectId, id);
 }
 
 export async function deleteLoan(id: string) {

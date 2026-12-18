@@ -6,6 +6,7 @@ import Account from "@/lib/models/account";
 import type { AccountType } from "@/lib/models/account";
 import { nextDueDate, round2 } from "@/lib/finance";
 import { computeCardUsage } from "@/lib/card-usage";
+import { recordCardPayment } from "@/lib/links";
 import { errorMessage } from "@/lib/errors";
 
 export interface AccountView {
@@ -20,6 +21,9 @@ export interface AccountView {
   isDefault: boolean;
   /** Credit cards: amount spent in the current billing cycle (statement due) */
   cycleSpend?: number;
+  /** Paid towards the bill since the statement date, and what is still owed from spending. */
+  paidThisCycle?: number;
+  dueNow?: number;
   utilizationPct?: number;
   nextDueISO?: string;
   /** Credit cards: monthly total of the active EMIs charged to this card. */
@@ -60,6 +64,8 @@ export async function getAccounts(): Promise<AccountView[]> {
     return {
       ...base,
       cycleSpend: u.cycleSpend,
+      paidThisCycle: u.paidThisCycle,
+      dueNow: u.dueNow,
       utilizationPct: u.utilizationPct,
       availableCredit: u.availableCredit,
       emiMonthly: u.emiMonthly,
@@ -201,4 +207,19 @@ export async function archiveAccount(id: string) {
   );
   revalidatePath("/dashboard/accounts");
   return { success: true };
+}
+
+/** Record a payment towards a card's bill. It is a transfer, not new spending. */
+export async function payCardBill(cardId: string, data: { amount: number; date?: string }) {
+  const userObjectId = await ensureUserInDb();
+  if (!userObjectId) return { success: false, error: "Unauthorized" };
+  try {
+    const res = await recordCardPayment(userObjectId, cardId, data);
+    if (!res.ok) return { success: false, error: res.error };
+    revalidatePath("/dashboard", "layout");
+    return { success: true };
+  } catch (error) {
+    console.error("payCardBill error:", error);
+    return { success: false, error: errorMessage(error) || "Couldn't record the payment." };
+  }
 }

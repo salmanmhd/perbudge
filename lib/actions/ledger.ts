@@ -10,6 +10,7 @@ import type {
   LedgerDirection,
 } from "@/lib/models/ledger";
 import { errorMessage } from "@/lib/errors";
+import { settleOwedWithTransaction } from "@/lib/links";
 
 export interface LedgerView {
   _id: string;
@@ -113,9 +114,17 @@ export async function createLedgerEntry(data: {
 }
 
 /** Settle part or all of an entry. Omit amount to settle in full. */
-export async function settleLedgerEntry(id: string, amount?: number) {
+export async function settleLedgerEntry(id: string, amount?: number, opts: { record?: boolean; date?: string } = {}) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { success: false, error: "Unauthorized" };
+
+  // Also record the money that moved, as an income or expense linked to the entry.
+  if (opts.record) {
+    const res = await settleOwedWithTransaction(userObjectId, id, amount, opts.date);
+    if (!res.ok) return { success: false, error: res.error };
+    revalidatePath("/dashboard", "layout");
+    return { success: true };
+  }
 
   const entry = await Ledger.findOne({ _id: id, userId: userObjectId });
   if (!entry) return { success: false, error: "Entry not found" };

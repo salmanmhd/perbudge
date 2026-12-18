@@ -23,11 +23,15 @@ export interface CardUsage {
   dueDay?: number;
   /** Spent since the statement date. */
   cycleSpend: number;
+  /** Paid towards the card's bill since the statement date. */
+  paidThisCycle: number;
+  /** What is still owed from this cycle's spending: spend minus payments. */
+  dueNow: number;
   emiMonthly?: number;
   emiCount?: number;
   /** What is still to pay on EMIs charged to the card. It holds the limit like spending. */
   emiOutstanding: number;
-  /** cycleSpend + emiOutstanding */
+  /** dueNow + emiOutstanding: what is holding the limit. */
   used: number;
   utilizationPct?: number;
   availableCredit?: number;
@@ -66,7 +70,8 @@ export async function computeCardUsage(userId: mongoose.Types.ObjectId | string)
         ? billingCycleStart(card.billingCycleDay)
         : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-      const [spend] = await Transaction.aggregate([
+      const [[spend], [paid]] = await Promise.all([
+        Transaction.aggregate([
         {
           $match: {
             userId,
@@ -81,13 +86,28 @@ export async function computeCardUsage(userId: mongoose.Types.ObjectId | string)
           },
         },
         { $group: { _id: null, total: { $sum: "$amount" } } },
+        ]),
+        Transaction.aggregate([
+          {
+            $match: {
+              userId,
+              type: "transfer",
+              "link.kind": "card_bill",
+              "link.id": card._id,
+              date: { $gte: cycleStart },
+            },
+          },
+          { $group: { _id: null, total: { $sum: "$amount" } } },
+        ]),
       ]);
 
       // An EMI on a card holds the whole balance still to pay against the limit.
       const emis = loans.filter((l) => String(l.accountId) === String(card._id));
       const emiOutstanding = round2(emis.reduce((sum, l) => sum + loanOutstanding(l), 0));
       const cycleSpend = spend?.total || 0;
-      const used = cycleSpend + emiOutstanding;
+      const paidThisCycle = paid?.total || 0;
+      const dueNow = Math.max(0, round2(cycleSpend - paidThisCycle));
+      const used = dueNow + emiOutstanding;
       const limit = card.creditLimit && card.creditLimit > 0 ? card.creditLimit : undefined;
 
       return {
@@ -99,6 +119,8 @@ export async function computeCardUsage(userId: mongoose.Types.ObjectId | string)
         billingCycleDay: card.billingCycleDay,
         dueDay: card.dueDay,
         cycleSpend,
+        paidThisCycle: round2(paidThisCycle),
+        dueNow,
         ...(emis.length
           ? { emiMonthly: round2(emis.reduce((sum, l) => sum + l.emiAmount, 0)), emiCount: emis.length }
           : {}),

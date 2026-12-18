@@ -4,6 +4,7 @@ import { ensureUserInDb } from "./dashboard-data";
 import mongoose from "mongoose";
 import Transaction, { type ITransaction } from "@/lib/models/transaction";
 import { hiddenRegexes } from "@/lib/hidden-categories";
+import { linkLabels, releaseLinkOnDelete } from "@/lib/links";
 import { DEFAULT_TRANSACTION_SORT, TRANSACTION_SORTS, type TransactionSort } from "@/lib/transaction-sort";
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,6 +25,10 @@ export async function getAllTransactions(filters?: {
   sort?: TransactionSort;
   /** Only what one bulk upload added. */
   batch?: string;
+  /** Only what pays for one thing, e.g. "loan:<id>". */
+  link?: string;
+  /** Only one card's entries. */
+  account?: string;
 }) {
   const userObjectId = await ensureUserInDb();
   if (!userObjectId) return { transactions: [], total: 0, totals: { income: 0, expense: 0 } };
@@ -37,6 +42,15 @@ export async function getAllTransactions(filters?: {
   if (filters?.batch && mongoose.Types.ObjectId.isValid(filters.batch)) {
     // Cast here: the same query feeds aggregate(), which doesn't cast.
     query.importBatchId = new mongoose.Types.ObjectId(filters.batch);
+  }
+
+  const [linkKind, linkId] = (filters?.link ?? "").split(":");
+  if (["loan", "card_bill", "owed", "bill"].includes(linkKind) && mongoose.Types.ObjectId.isValid(linkId ?? "")) {
+    query["link.kind"] = linkKind as never;
+    query["link.id"] = new mongoose.Types.ObjectId(linkId) as never;
+  }
+  if (filters?.account && mongoose.Types.ObjectId.isValid(filters.account)) {
+    query.accountId = new mongoose.Types.ObjectId(filters.account);
   }
 
   if (filters?.type && filters.type !== "all") {
@@ -91,8 +105,14 @@ export async function getAllTransactions(filters?: {
     if (r._id === "expense") totals.expense = r.total;
   }
 
+  const labels = await linkLabels(userObjectId, transactions);
+  const withLabels = transactions.map((t) => ({
+    ...t,
+    ...(t.link ? { linkLabel: labels.get(`${t.link.kind}:${t.link.id}`) } : {}),
+  }));
+
   return {
-    transactions: JSON.parse(JSON.stringify(transactions)),
+    transactions: JSON.parse(JSON.stringify(withLabels)),
     total,
     totals,
     totalPages: Math.ceil(total / limit),
@@ -107,11 +127,12 @@ export async function deleteTransaction(transactionId: string) {
   const tx = await Transaction.findOne({ _id: transactionId, userId: userObjectId });
   if (!tx) return { success: false, error: "Transaction not found" };
 
+  // A payment that moved a loan or a debt gives that back first.
+  await releaseLinkOnDelete(userObjectId, tx);
   await Transaction.deleteOne({ _id: transactionId, userId: userObjectId });
 
   const { revalidatePath } = await import("next/cache");
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard", "layout");
 
   return { success: true };
 }

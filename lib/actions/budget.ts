@@ -31,7 +31,7 @@ export interface MonthForecast {
   /** All open dues with a due date; the client picks the ones in the chosen month. */
   dues: ForecastDue[];
   /** Active loans; EMI counts for month offset k while remainingEmis > k. */
-  loans: { name: string; emiAmount: number; remainingEmis: number }[];
+  loans: { name: string; emiAmount: number; remainingEmis: number; paidThisMonth: boolean }[];
 }
 
 export interface CategoryBudgetView {
@@ -76,12 +76,15 @@ export interface BudgetPlan {
 }
 
 async function forecastInputs(userObjectId: mongoose.Types.ObjectId) {
-  const [rows, loans] = await Promise.all([
+  const [rows, loans, paidIds] = await Promise.all([
     Ledger.find({ userId: userObjectId, status: "open", dueDate: { $exists: true, $ne: null } })
       .sort({ dueDate: 1 })
       .lean(),
     Loan.find({ userId: userObjectId, status: "active" }).lean(),
+    // EMIs already recorded this month, so the forecast does not count them again.
+    Transaction.distinct("link.id", { userId: userObjectId, "link.kind": "loan", date: { $gte: istMonthStart() } }),
   ]);
+  const paid = new Set(paidIds.map(String));
   const dues: ForecastDue[] = rows
     .map((r) => ({
       id: String(r._id),
@@ -97,18 +100,23 @@ async function forecastInputs(userObjectId: mongoose.Types.ObjectId) {
       name: l.name,
       emiAmount: l.emiAmount,
       remainingEmis: loanRemainingEmis(l),
+      paidThisMonth: paid.has(String(l._id)),
     })),
   };
 }
 
 async function monthCategorySpend(userObjectId: mongoose.Types.ObjectId): Promise<Record<string, number>> {
   const startOfMonth = istMonthStart();
+  // An EMI payment is already counted as the fixed monthly EMI, so it is left
+  // out of everyday spending here. Closed loans are not reserved, so theirs stays in.
+  const activeLoanIds = await Loan.distinct("_id", { userId: userObjectId, status: "active" });
   const agg = await Transaction.aggregate([
     {
       $match: {
         userId: userObjectId,
         type: "expense",
         date: { $gte: startOfMonth },
+        $nor: [{ "link.kind": "loan", "link.id": { $in: activeLoanIds } }],
       },
     },
     { $group: { _id: "$category", total: { $sum: "$amount" } } },

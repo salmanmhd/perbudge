@@ -15,6 +15,7 @@ import {
 } from "@/lib/telegram";
 import { computeCardUsage, CARD_LIMIT_PCT, CARD_NEAR_PCT } from "@/lib/card-usage";
 import { daysUntil, formatINR, nextDueDate } from "@/lib/finance";
+import { recordCardPayment } from "@/lib/links";
 
 const CARD_LINE = /\n💳 [^\n]*$/;
 
@@ -75,6 +76,63 @@ function entryKeyboard(txId: string): InlineKeyboardMarkup {
   };
 }
 
+/** cbp:ask|yes|no:<cardId>: record a payment towards a card's bill, with a confirm step. */
+async function handleBillCallback(
+  user: { _id: mongoose.Types.ObjectId },
+  chatId: number,
+  messageId: number | undefined,
+  callbackQueryId: string,
+  data: string
+): Promise<boolean> {
+  const [, step, cardId] = data.split(":");
+  if (!cardId || !mongoose.Types.ObjectId.isValid(cardId)) {
+    await answerCallbackQuery(callbackQueryId, "Invalid card.", true);
+    return true;
+  }
+  const card = (await computeCardUsage(user._id)).find((c) => c._id === cardId);
+  if (!card) {
+    await answerCallbackQuery(callbackQueryId, "That card isn't available.", true);
+    return true;
+  }
+  const show = async (text: string, keyboard: InlineKeyboardMarkup = { inline_keyboard: [] }) => {
+    if (messageId) await editTelegramMessageText(chatId, messageId, text, { reply_markup: keyboard });
+  };
+
+  if (step === "no") {
+    await show("Cancelled. Nothing was recorded.");
+    await answerCallbackQuery(callbackQueryId);
+    return true;
+  }
+  if (card.dueNow <= 0) {
+    await answerCallbackQuery(callbackQueryId, `Nothing due on ${card.name} this cycle.`, true);
+    return true;
+  }
+  if (step === "ask") {
+    await show(`Record ${money(card.dueNow)} paid to ${cardLabel(card)} today?\nIt lowers what the card owes and isn't counted as spending.`, {
+      inline_keyboard: [
+        [
+          { text: "Yes, record it", callback_data: `cbp:yes:${cardId}` },
+          { text: "Cancel", callback_data: `cbp:no:${cardId}` },
+        ],
+      ],
+    });
+    await answerCallbackQuery(callbackQueryId);
+    return true;
+  }
+  if (step === "yes") {
+    const res = await recordCardPayment(user._id, cardId, { amount: card.dueNow });
+    if (!res.ok) {
+      await answerCallbackQuery(callbackQueryId, res.error, true);
+      return true;
+    }
+    await show(`✅ Recorded ${money(res.amount)} paid to ${cardLabel(card)}.\nUse /card to see the card now.`);
+    await answerCallbackQuery(callbackQueryId, "Recorded");
+    return true;
+  }
+  await answerCallbackQuery(callbackQueryId);
+  return true;
+}
+
 /** Handles card:* and cd:* buttons. Returns true when handled. */
 export async function handleCardCallback(
   user: { _id: mongoose.Types.ObjectId },
@@ -84,6 +142,7 @@ export async function handleCardCallback(
   data: string,
   messageText: string | undefined
 ): Promise<boolean> {
+  if (data.startsWith("cbp:")) return handleBillCallback(user, chatId, messageId, callbackQueryId, data);
   const isList = data.startsWith("card:");
   if (!isList && !data.startsWith("cd:")) return false;
 
@@ -198,6 +257,7 @@ export async function handleCardCommand(
         ? `${money(c.cycleSpend)} this cycle · ${pct}% of ${compact(c.creditLimit)} used`
         : `${money(c.cycleSpend)} this cycle`
     );
+    if (c.paidThisCycle > 0) lines.push(`Paid ${money(c.paidThisCycle)} · ${money(c.dueNow)} to pay`);
     const due = c.dueDay ? daysUntil(nextDueDate(c.dueDay)) : null;
     const tail = [
       c.availableCredit !== undefined ? `Free ${compact(c.availableCredit)}` : null,
@@ -211,6 +271,11 @@ export async function handleCardCommand(
   const spent = cards.reduce((sum, c) => sum + c.cycleSpend, 0);
   const free = cards.reduce((sum, c) => sum + (c.availableCredit ?? 0), 0);
   const total = cards.length > 1 ? `\n\nTotal ${money(spent)} this cycle · ${compact(free)} free` : "";
-  await sendTelegramMessage(chatId, `💳 Your cards\n\n${blocks.join("\n\n")}${total}`, { reply_markup: open });
+  // A button per card that owes something, to record paying its bill.
+  const payRows = cards
+    .filter((c) => c.dueNow > 0)
+    .map((c) => [{ text: `💸 Paid ${c.name} bill`.slice(0, 60), callback_data: `cbp:ask:${c._id}` }]);
+  const keyboard: InlineKeyboardMarkup = { inline_keyboard: [...payRows, ...(open?.inline_keyboard ?? [])] };
+  await sendTelegramMessage(chatId, `💳 Your cards\n\n${blocks.join("\n\n")}${total}`, { reply_markup: keyboard });
   return true;
 }

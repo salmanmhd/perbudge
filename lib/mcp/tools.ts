@@ -19,6 +19,7 @@ import { categoriesForType, findCategory } from "@/lib/categories";
 import { findCardByHint } from "@/lib/telegram-cards";
 import { istDateKey, istDayStart, istMidnight, istMonthStart, istParts, istRange } from "@/lib/time";
 import { loanOutstanding, loanRemainingEmis, nextDueDate, round2 } from "@/lib/finance";
+import { recordCardPayment, recordEmiPayment } from "@/lib/links";
 
 type Id = mongoose.Types.ObjectId;
 
@@ -200,6 +201,8 @@ export async function getCards(userId: Id) {
     isDefault: c.isDefault,
     creditLimit: c.creditLimit ?? null,
     spentThisCycle: round(c.cycleSpend),
+    paidTowardsBillThisCycle: round(c.paidThisCycle),
+    stillToPayThisCycle: round(c.dueNow),
     emiBalanceOnCard: round(c.emiOutstanding),
     usedPct: c.utilizationPct ?? null,
     availableCredit: c.availableCredit ?? null,
@@ -313,4 +316,37 @@ export async function addTransaction(userId: Id, args: AddArgs) {
     paidWith: card ? `${card.name}${card.last4 ? ` ·${card.last4}` : ""}` : "cash/UPI",
     addedByAi: true,
   };
+}
+
+/* ── Linked payments ─────────────────────────────────────────────────── */
+
+/** A loan by name (or part of it). Ambiguous or missing names say so. */
+async function loanByName(userId: Id, name: string) {
+  const loans = await Loan.find({ userId, status: "active" }).select("name").lean();
+  const n = name.trim().toLowerCase();
+  const exact = loans.filter((l) => l.name.toLowerCase() === n);
+  const hits = exact.length ? exact : loans.filter((l) => l.name.toLowerCase().includes(n));
+  if (hits.length === 1) return String(hits[0]._id);
+  if (!hits.length) throw new ToolError(`No active loan matches "${name}". Use get_loans to see them.`);
+  throw new ToolError(`"${name}" matches more than one loan: ${hits.map((l) => l.name).join(", ")}.`);
+}
+
+export async function recordEmi(userId: Id, args: { loan: string; amount?: number; date?: string; requestId?: string; force?: boolean }) {
+  const res = await recordEmiPayment(userId, await loanByName(userId, args.loan), args);
+  if (!res.ok) throw new ToolError(res.error);
+  return { saved: true, transactionId: res.transactionId, amount: res.amount, emisPaid: res.emisPaid, emisLeft: res.emisLeft, addedByAi: false };
+}
+
+export async function recordCardBill(userId: Id, args: { card: string; amount?: number; date?: string; requestId?: string }) {
+  const card = await findCardByHint(userId, args.card.trim().toLowerCase());
+  if (!card) throw new ToolError(`No credit card matches "${args.card}". Use get_cards to see them.`);
+  let amount = args.amount;
+  if (amount === undefined) {
+    const usage = (await computeCardUsage(userId)).find((c) => c._id === String(card._id));
+    amount = usage?.dueNow ?? 0;
+    if (amount <= 0) throw new ToolError(`Nothing is due on ${card.name} this cycle. Pass an amount to record a payment anyway.`);
+  }
+  const res = await recordCardPayment(userId, String(card._id), { amount, date: args.date, requestId: args.requestId });
+  if (!res.ok) throw new ToolError(res.error);
+  return { saved: true, transactionId: res.transactionId, amount: res.amount, card: res.card };
 }

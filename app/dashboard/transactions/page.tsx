@@ -34,6 +34,8 @@ interface PageProps {
     sort?: string;
     dir?: string;
     batch?: string;
+    link?: string;
+    account?: string;
   }>;
 }
 
@@ -90,6 +92,8 @@ export default async function TransactionsPage({ searchParams }: PageProps) {
       limit: 25,
       sort,
       batch: params.batch,
+      link: params.link,
+      account: params.account,
     }),
     showAi ? getMyMonthlySummary(month) : Promise.resolve(null),
   ]);

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Link2, Pencil } from "lucide-react";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { FormSelect } from "@/components/ui/form-select";
 import { useCategories } from "@/components/categories/categories-provider";
 import { categoriesForType, findCategory } from "@/lib/categories";
 import { updateTransaction } from "@/lib/actions/transaction-db";
+import { getLinkOptions, linkTransaction, type LinkOptions } from "@/lib/actions/links";
 import { useCreditCards, pickCard } from "@/hooks/use-credit-cards";
 
 type TxType = "income" | "expense" | "transfer";
@@ -25,6 +26,9 @@ export interface EditableTransaction {
   paymentMode?: PayMode;
   /** Which card, for a credit-card entry. */
   accountId?: string;
+  /** What this entry pays for, and its name. */
+  link?: { kind: string; id: string };
+  linkLabel?: string;
   note?: string;
   counterparty?: string;
   date: string;
@@ -94,6 +98,31 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
   const [date, setDate] = useState(toLocalISO(tx.date));
   const [isRecurring, setIsRecurring] = useState(tx.isRecurring);
   const [chosenCard, setChosenCard] = useState(tx.accountId ?? "");
+  // What it pays for. Card payments and bills are made by their own buttons, so those stay as they are.
+  const fixedLink = tx.link?.kind === "card_bill" || tx.link?.kind === "bill";
+  const startLink = tx.link ? `${tx.link.kind}:${tx.link.id}` : "none";
+  const [linkValue, setLinkValue] = useState(startLink);
+  const [linkOptions, setLinkOptions] = useState<LinkOptions | null>(null);
+  useEffect(() => {
+    if (fixedLink || tx.type === "transfer") return;
+    let live = true;
+    getLinkOptions().then((o) => live && setLinkOptions(o));
+    return () => {
+      live = false;
+    };
+  }, [fixedLink, tx.type]);
+  const linkChoices = useMemo(() => {
+    const out: { value: string; label: string }[] = [{ value: "none", label: "Nothing" }];
+    if (type === "expense") for (const l of linkOptions?.loans ?? []) out.push({ value: `loan:${l.id}`, label: `EMI · ${l.label}` });
+    for (const o of linkOptions?.owed ?? []) {
+      if ((o.direction === "receivable" && type === "income") || (o.direction === "payable" && type === "expense")) {
+        out.push({ value: `owed:${o.id}`, label: `Settles · ${o.label}` });
+      }
+    }
+    // Keep what it is linked to now selectable, even if that has since closed.
+    if (startLink !== "none" && !out.some((c) => c.value === startLink)) out.push({ value: startLink, label: tx.linkLabel ?? "Linked" });
+    return out;
+  }, [linkOptions, type, startLink, tx.linkLabel]);
   const { cards, failed: cardsFailed, retry: retryCards } = useCreditCards(paymentMode === "credit_card");
   // Entries saved without a card were counted on the default one.
   const cardId = pickCard(cards, chosenCard);
@@ -142,6 +171,15 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
       if (!res.success) {
         setError(res.error || "Couldn't save changes");
         return;
+      }
+      if (!fixedLink && linkValue !== startLink) {
+        const [kind, id] = linkValue.split(":");
+        const linked = await linkTransaction(tx._id, linkValue === "none" ? null : { kind: kind as "loan" | "owed", id });
+        if (!linked.success) {
+          setError(`Saved, but it couldn't be linked: ${linked.error}`);
+          router.refresh();
+          return;
+        }
       }
       onDone();
       router.refresh();
@@ -263,6 +301,17 @@ function EditForm({ tx, onDone }: { tx: EditableTransaction; onDone: () => void 
           )}
         </div>
       )}
+
+      {fixedLink ? (
+        <p className="flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-2 text-sm text-primary">
+          <Link2 className="h-4 w-4" /> {tx.linkLabel ?? "Linked"}
+        </p>
+      ) : type !== "transfer" && linkChoices.length > 1 ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="edit-link">Pays for</Label>
+          <FormSelect id="edit-link" value={linkValue} onValueChange={setLinkValue} options={linkChoices} className="h-11" />
+        </div>
+      ) : null}
 
       <label className="flex items-center gap-2 text-sm">
         <input

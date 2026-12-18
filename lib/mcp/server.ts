@@ -28,7 +28,7 @@ async function run(ctx: { http?: { authInfo?: unknown } } | undefined, fn: (user
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 
-/** Registers everything an AI can do. Reads first; one write, add_transaction. */
+/** Registers everything an AI can do: reads, add_transaction, and two linked payments. */
 export function registerPerbudgeTools(server: Server) {
   const reg = server.registerTool.bind(server) as (name: string, config: Record<string, unknown>, cb: (args: never, ctx: never) => unknown) => unknown;
   const tool = <S extends z.ZodType>(
@@ -91,6 +91,33 @@ export function registerPerbudgeTools(server: Server) {
   tool("get_loans", "Loans and EMIs: monthly amount, EMIs left, what is still to pay, and whether it is charged to a credit card.", z.object({}), READ, (u) => tools.getLoans(u));
 
   tool("get_insights", "The warnings and observations Perbudge shows on its Insights page.", z.object({}), READ, (u) => tools.getInsights(u));
+
+  tool(
+    "record_emi_payment",
+    "Record that an EMI was paid: adds a dated expense linked to the loan and moves the loan forward. Ask the user which loan and the amount if unclear. It refuses a second payment in the same month unless force is true, and a requestId prevents duplicates.",
+    z.object({
+      loan: z.string().describe("Loan name from get_loans"),
+      amount: z.number().positive().optional().describe("Rupees; default the loan's EMI"),
+      date: date.optional().describe("YYYY-MM-DD, default today"),
+      force: z.boolean().optional().describe("Record another payment even though one exists this month"),
+      requestId: z.string().max(60).optional(),
+    }),
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    (u, a) => tools.recordEmi(u, a)
+  );
+
+  tool(
+    "record_card_bill_payment",
+    "Record a payment made towards a credit card's bill. It lowers what the card owes and is not counted as spending. Amount defaults to what is still to pay this cycle (see get_cards).",
+    z.object({
+      card: z.string().describe("Card name, last 4 digits, or cc for the default card"),
+      amount: z.number().positive().optional().describe("Rupees; default the amount still to pay this cycle"),
+      date: date.optional().describe("YYYY-MM-DD, default today"),
+      requestId: z.string().max(60).optional(),
+    }),
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    (u, a) => tools.recordCardBill(u, a)
+  );
 
   tool(
     "add_transaction",

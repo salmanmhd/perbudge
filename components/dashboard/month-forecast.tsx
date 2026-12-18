@@ -53,7 +53,8 @@ function computeForecast(
   };
   const payable = f.dues.filter((d) => d.direction === "payable" && inMonth(d));
   const receivable = f.dues.filter((d) => d.direction === "receivable" && inMonth(d));
-  const loans = f.loans.filter((l) => l.remainingEmis > offset);
+  // This month's EMI, once recorded, is no longer ahead of you: what is left starts next month.
+  const loans = f.loans.filter((l) => (l.paidThisMonth ? offset > 0 && l.remainingEmis >= offset : l.remainingEmis > offset));
 
   const plannedTotal = f.planned.reduce((s, p) => s + p.amount, 0);
   const emiTotal = loans.reduce((s, l) => s + l.emiAmount, 0);

@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResponsiveModal } from "@/components/ui/responsive-modal";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   createAccount,
   updateAccount,
   archiveAccount,
+  payCardBill,
   type AccountView,
 } from "@/lib/actions/accounts";
 import type { AccountType } from "@/lib/models/account";
@@ -139,6 +141,11 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                     <div className="min-w-0">
                       <p className="text-xs text-muted-foreground">This cycle</p>
                       <p className="font-mono text-2xl font-medium">{money(c.cycleSpend || 0)}</p>
+                      {(c.paidThisCycle ?? 0) > 0 && (
+                        <p className="font-mono text-xs text-muted-foreground">
+                          Paid {money(c.paidThisCycle ?? 0)} · {money(c.dueNow ?? 0)} to pay
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -151,6 +158,8 @@ export function AccountsPanel({ accounts }: { accounts: AccountView[] }) {
                       warn={due !== null && due <= 5}
                     />
                   </dl>
+
+                  {(c.dueNow ?? 0) > 0 && <PayBillButton card={c} onDone={() => router.refresh()} />}
 
                   {c.emiCount ? (
                     <div className="mt-3 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2 text-xs">
@@ -227,6 +236,76 @@ function EmptyRow({
       <Icon className="h-8 w-8 mx-auto text-muted-foreground/40" />
       <p className="mt-3 text-sm font-medium">{text}</p>
       <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">{hint}</p>
+    </div>
+  );
+}
+
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Record paying a card's bill. A transfer, so it is not counted as spending a second time. */
+function PayBillButton({ card, onDone }: { card: AccountView; onDone: () => void }) {
+  return (
+    <ResponsiveModal
+      title={`Pay ${card.name} bill`}
+      trigger={
+        <Button type="button" size="sm" variant="outline" className="mt-3 w-full">
+          Pay bill
+        </Button>
+      }
+    >
+      {(close) => <PayBillForm card={card} close={close} onDone={onDone} />}
+    </ResponsiveModal>
+  );
+}
+
+function PayBillForm({ card, close, onDone }: { card: AccountView; close: () => void; onDone: () => void }) {
+  const [amount, setAmount] = useState(String(Math.round(card.dueNow ?? 0)));
+  const [date, setDate] = useState(todayISO());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="bill-amount">Amount</Label>
+          <Input
+            id="bill-amount"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
+            className="h-11 font-mono"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="bill-date">Date</Label>
+          <DatePicker id="bill-date" value={date} onChange={setDate} disableFuture />
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {money(card.dueNow ?? 0)} to pay this cycle. This lowers what the card owes and isn&apos;t counted as spending.
+      </p>
+      {error && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      <Button
+        className="w-full h-12 rounded-xl text-base"
+        disabled={saving || !(Number(amount) > 0)}
+        onClick={async () => {
+          setSaving(true);
+          setError(null);
+          const res = await payCardBill(card._id, { amount: Number(amount), date });
+          if (res.success) {
+            close();
+            onDone();
+          } else {
+            setError(res.error || "Couldn't record the payment.");
+            setSaving(false);
+          }
+        }}
+      >
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Record payment"}
+      </Button>
     </div>
   );
 }
