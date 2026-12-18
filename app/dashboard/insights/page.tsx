@@ -1,5 +1,7 @@
 import { getFinancialPosition } from "@/lib/actions/insights";
 import { getSpendingInsights } from "@/lib/actions/spending-insights";
+import { getAiNotes } from "@/lib/actions/ai-notes";
+import { AiNotes } from "@/components/dashboard/ai-notes";
 import {
   getCategoryComparison,
   getDailySpendingChart,
@@ -18,13 +20,14 @@ import { formatINR } from "@/lib/finance";
 import { Lightbulb } from "lucide-react";
 
 export default async function InsightsPage() {
-  const [position, spendingInsights, trends, daily, budget, categories] = await Promise.all([
+  const [position, spendingInsights, trends, daily, budget, categories, aiNotes] = await Promise.all([
     getFinancialPosition(),
     getSpendingInsights(),
     getOverviewTrends(),
     getDailySpendingChart(),
     getUserBudget(),
     getCategoryComparison(),
+    getAiNotes(),
   ]);
 
   // One plain sentence about the most pressing thing this month.
@@ -41,6 +44,8 @@ export default async function InsightsPage() {
   return (
     <div className="mx-auto w-full max-w-[880px] space-y-4 p-4 pt-6 md:p-6 md:pb-24 lg:p-8 lg:pb-24">
       <PageHeader icon={Lightbulb} eyebrow="Insights" title={headline} />
+
+      <AiNotes notes={aiNotes} />
 
       {position && position.hasData ? (
         <SectionTabs

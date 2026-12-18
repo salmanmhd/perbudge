@@ -21,6 +21,8 @@ import { istDateKey, istDayStart, istMidnight, istMonthStart, istParts, istRange
 import { loanOutstanding, loanRemainingEmis, nextDueDate, round2 } from "@/lib/finance";
 import { recordCardPayment, recordEmiPayment } from "@/lib/links";
 import { listBills, markBillPaid, upcoming } from "@/lib/bills";
+import { dismissNote, listNotes, saveNote } from "@/lib/ai-notes";
+import type { AiNoteKind } from "@/lib/models/ai-note";
 
 type Id = mongoose.Types.ObjectId;
 
@@ -382,4 +384,21 @@ export async function markBill(userId: Id, args: { bill: string; amount?: number
   const res = await markBillPaid(userId, hits[0].id, args);
   if (!res.ok) throw new ToolError(res.error);
   return { saved: true, transactionId: res.transactionId, amount: res.amount, bill: hits[0].name };
+}
+
+/* ── Notes the AI leaves in the app ──────────────────────────────────── */
+
+export async function saveInsight(userId: Id, args: { title: string; body: string; kind?: AiNoteKind; period?: string; requestId?: string }, clientId?: string) {
+  const res = await saveNote(userId, { ...args, clientId });
+  if (!res.ok) throw new ToolError(res.error);
+  return { saved: true, id: res.id, duplicate: res.duplicate ?? false, shownOn: "the Insights page, under 'From your AI'" };
+}
+
+export async function savedInsights(userId: Id, limit?: number) {
+  return (await listNotes(userId, limit ?? 20)).map((n) => ({ id: n.id, kind: n.kind, title: n.title, body: n.body, period: n.period ?? null, savedOn: n.createdAt.slice(0, 10) }));
+}
+
+export async function removeInsight(userId: Id, id: string) {
+  if (!(await dismissNote(userId, id))) throw new ToolError("No saved note with that id.");
+  return { removed: true };
 }

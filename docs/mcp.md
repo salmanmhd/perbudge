@@ -38,12 +38,19 @@ only your own data.
 | `get_cards` | Limit, spend, EMI balance held, % used (30% line), free credit, due date |
 | `get_loans` | EMIs and loans, what is left, which card they are charged to |
 | `get_insights` | The warnings from the Insights page |
-| `add_transaction` | Adds one expense or income. The only write. |
+| `get_bills` | Recurring bills, when each is next due, and everything due in 14 days (bills, EMIs, card bills, money owed) |
+| `list_saved_insights` | Notes the AI already saved for the user |
+| `save_insight` | Saves a note (insight, suggestion or summary) shown on the Insights page under "From your AI". Plain text, bounded, one request id per note |
+| `delete_saved_insight` | Puts away one of those notes. Only notes saved this way |
+| `add_transaction` | Adds one expense or income |
+| `record_emi_payment` | Records an EMI as paid: a dated expense linked to the loan; the loan moves on |
+| `record_card_bill_payment` | Records a payment to a card's bill (a transfer, not spending) |
+| `mark_bill_paid` | Marks a recurring bill paid this month |
 
 ## Safety
 
-- Only `add_transaction` writes. There is no edit or delete.
-- Entries it adds are tagged `via-ai` and show as `addedByAi` in `list_transactions`.
+- The AI can add entries (add_transaction, record_emi_payment, record_card_bill_payment, mark_bill_paid) and save notes. It cannot edit or delete transactions; the only thing it can remove is a note it saved.
+- Entries added by add_transaction are tagged `via-ai` and show as `addedByAi` in `list_transactions`. Notes are plain text on the Insights page and are labelled as written by the AI.
 - It checks the category exists, caps one amount at ₹1,00,00,000 and the date within a
   year, and a `requestId` makes a retry return the saved entry instead of adding twice.
 - Every call is limited to the signed-in user's rows.

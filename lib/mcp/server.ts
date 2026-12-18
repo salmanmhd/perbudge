@@ -12,12 +12,12 @@ const text = (data: unknown, isError = false) => ({
 });
 
 /** Runs a tool for the signed-in user. Errors the user can act on are returned, not thrown. */
-async function run(ctx: { http?: { authInfo?: unknown } } | undefined, fn: (userId: Awaited<ReturnType<typeof tools.userIdForClerk>>) => Promise<unknown>) {
+async function run(ctx: { http?: { authInfo?: unknown } } | undefined, fn: (userId: Awaited<ReturnType<typeof tools.userIdForClerk>>, clientId?: string) => Promise<unknown>) {
   const authInfo = ctx?.http?.authInfo as Parameters<typeof isClerkAuthInfo>[0];
   if (!isClerkAuthInfo(authInfo)) return text("Not signed in.", true);
   try {
     const userId = await tools.userIdForClerk(authInfo.extra.userId);
-    return text(await fn(userId));
+    return text(await fn(userId, authInfo.clientId));
   } catch (error) {
     if (error instanceof tools.ToolError) return text(error.message, true);
     console.error("MCP tool failed:", error);
@@ -36,10 +36,10 @@ export function registerPerbudgeTools(server: Server) {
     description: string,
     schema: S,
     annotations: Record<string, unknown>,
-    fn: (userId: Awaited<ReturnType<typeof tools.userIdForClerk>>, args: z.infer<S>) => Promise<unknown>
+    fn: (userId: Awaited<ReturnType<typeof tools.userIdForClerk>>, args: z.infer<S>, clientId?: string) => Promise<unknown>
   ) =>
     reg(name, { description, inputSchema: schema, annotations }, ((args: z.infer<S>, ctx: { http?: { authInfo?: unknown } }) =>
-      run(ctx, (userId) => fn(userId, args))) as never);
+      run(ctx, (userId, clientId) => fn(userId, args, clientId))) as never);
 
   tool(
     "list_categories",
@@ -91,6 +91,36 @@ export function registerPerbudgeTools(server: Server) {
   tool("get_loans", "Loans and EMIs: monthly amount, EMIs left, what is still to pay, and whether it is charged to a credit card.", z.object({}), READ, (u) => tools.getLoans(u));
 
   tool("get_insights", "The warnings and observations Perbudge shows on its Insights page.", z.object({}), READ, (u) => tools.getInsights(u));
+
+  tool(
+    "save_insight",
+    "Save a note for the user in Perbudge: an insight, a suggestion or a short summary you worked out from their records. It appears on their Insights page under 'From your AI'. Plain text only, one idea per note, with the figures it rests on. Do not save more than a few at a time, and do not repeat one already saved (see list_saved_insights). It changes no transactions.",
+    z.object({
+      title: z.string().max(90).describe("A short headline, e.g. Food is up 22% on last month"),
+      body: z.string().min(10).max(1500).describe("The note: what you found, the numbers behind it, and what the user could do"),
+      kind: z.enum(["insight", "suggestion", "summary"]).optional().describe("Default insight"),
+      period: z.string().max(40).optional().describe("What it covers, e.g. November 2026"),
+      requestId: z.string().max(60).optional().describe("A unique id so a retry does not save it twice"),
+    }),
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    (u, a, clientId) => tools.saveInsight(u, a, clientId)
+  );
+
+  tool(
+    "list_saved_insights",
+    "The notes already saved on the user's Insights page, newest first. Check this before saving a new one.",
+    z.object({ limit: z.number().int().min(1).max(50).optional() }),
+    READ,
+    (u, a) => tools.savedInsights(u, a.limit)
+  );
+
+  tool(
+    "delete_saved_insight",
+    "Put away one saved note by its id (from list_saved_insights), for example one you wrote that is now out of date. Only notes saved this way can be removed; it never touches transactions.",
+    z.object({ id: z.string().describe("The note's id") }),
+    { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    (u, a) => tools.removeInsight(u, a.id)
+  );
 
   tool(
     "get_bills",
