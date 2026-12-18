@@ -9,6 +9,8 @@ import UserCategory from "@/lib/models/category";
 import Account from "@/lib/models/account";
 import Loan from "@/lib/models/loan";
 import Ledger from "@/lib/models/ledger";
+import RecurringBill from "@/lib/models/recurring-bill";
+import AiNote from "@/lib/models/ai-note";
 import User from "@/lib/models/user";
 import { getCategoriesForUserId } from "@/lib/categories-store";
 import { istDateKey } from "@/lib/time";
@@ -38,8 +40,10 @@ const MAX_RESTORE_ROWS = 50_000;
 const DETAIL_FIELDS = {
   category: ["slug", "label", "icon", "color", "kind", "order", "isDefault"],
   account: ["name", "type", "creditLimit", "billingCycleDay", "dueDay", "last4", "openingBalance", "color", "isDefault", "archived"],
-  loan: ["name", "lender", "principal", "emiAmount", "interestRate", "tenureMonths", "emisPaid", "dueDay", "startDate", "category", "status", "notes"],
+  loan: ["name", "lender", "principal", "emiAmount", "interestRate", "tenureMonths", "emisPaid", "dueDay", "startDate", "category", "status", "notes", "accountId"],
   ledger: ["kind", "direction", "counterpartyName", "amount", "settledAmount", "description", "date", "dueDate", "status"],
+  bill: ["name", "amount", "dayOfMonth", "category", "accountId", "remindDaysBefore", "active", "lastPaidMonth"],
+  ai_note: ["kind", "title", "body", "period", "dismissed"],
   settings: ["monthlyIncome", "monthlyBudget", "savingsTargetPct", "budgetMethod", "financialGoals", "categoryBudgets", "plannedExpenses"],
 } as const;
 
@@ -54,13 +58,15 @@ const pick = (source: object, fields: readonly string[]) =>
   );
 
 export async function buildBackupCsv(userId: mongoose.Types.ObjectId): Promise<string> {
-  const [user, categories, accounts, loans, ledger, transactions] = await Promise.all([
+  const [user, categories, accounts, loans, ledger, transactions, bills, notes] = await Promise.all([
     User.findById(userId).lean(),
     UserCategory.find({ userId }).sort({ order: 1 }).lean(),
     Account.find({ userId }).lean(),
     Loan.find({ userId }).lean(),
     Ledger.find({ userId }).sort({ date: 1 }).lean(),
     Transaction.find({ userId }).sort({ date: 1 }).lean(),
+    RecurringBill.find({ userId }).lean(),
+    AiNote.find({ userId }).sort({ createdAt: 1 }).lean(),
   ]);
 
   const detailRows = (type: Exclude<keyof typeof DETAIL_FIELDS, "settings">, docs: object[]) =>
@@ -76,6 +82,8 @@ export async function buildBackupCsv(userId: mongoose.Types.ObjectId): Promise<s
     ...detailRows("account", accounts),
     ...detailRows("loan", loans),
     ...detailRows("ledger", ledger),
+    ...detailRows("bill", bills),
+    ...detailRows("ai_note", notes),
     ...transactions.map((t) => ({
       record_type: "transaction",
       id: String(t._id),
@@ -89,7 +97,14 @@ export async function buildBackupCsv(userId: mongoose.Types.ObjectId): Promise<s
       tags: t.tags?.join(";"),
       recurring: t.isRecurring ? "yes" : "no",
       account_id: t.accountId ? String(t.accountId) : "",
-      details: t.importKey ? JSON.stringify({ importKey: t.importKey }) : "",
+      // The import key, and what it pays for (an EMI, a card bill, a debt, a bill).
+      details:
+        t.importKey || t.link
+          ? JSON.stringify({
+              ...(t.importKey ? { importKey: t.importKey } : {}),
+              ...(t.link ? { link: { kind: t.link.kind, id: String(t.link.id) } } : {}),
+            })
+          : "",
     })),
   ]);
 }
@@ -203,6 +218,8 @@ export interface RestoreSummary {
   accounts: Tally;
   loans: Tally;
   ledger: Tally;
+  bills: Tally;
+  notes: Tally;
   /** Settings that were blank here and get filled from the file. */
   settings: string[];
 }
@@ -219,7 +236,7 @@ export async function restoreBackup(
   if (rows.length > MAX_RESTORE_ROWS) throw new ImportError("This backup is too large to restore.");
 
   const of = (type: string) => rows.filter((r) => r.values.record_type === type);
-  const fromDetails = (type: "category" | "account" | "loan" | "ledger"): Doc[] =>
+  const fromDetails = (type: "category" | "account" | "loan" | "ledger" | "bill" | "ai_note"): Doc[] =>
     of(type).map((r) => ({ ...pick(details(r), DETAIL_FIELDS[type]), _id: validId(r.values.id) }));
 
   // Seeds the default categories first, so they are matched and not duplicated.
@@ -247,19 +264,45 @@ export async function restoreBackup(
     UserCategory, userId, categoryDocs, (d) => lower(d.label), dryRun
   );
 
+  // A card an EMI is charged to keeps pointing at the same card after the ids change.
+  const toCard = (d: Doc): Doc => {
+    const { accountId, ...rest } = d;
+    const mapped = accountId ? accounts.ids.get(String(accountId)) : undefined;
+    return mapped ? { ...rest, accountId: mapped } : rest;
+  };
   const loans = await restoreCollection(
-    Loan, userId, fromDetails("loan"), (d) => `${lower(d.name)}|${d.principal}|${d.tenureMonths}`, dryRun
+    Loan, userId, fromDetails("loan").map(toCard), (d) => `${lower(d.name)}|${d.principal}|${d.tenureMonths}`, dryRun
   );
   const ledger = await restoreCollection(
     Ledger, userId, fromDetails("ledger"),
     (d) => `${lower(d.counterpartyName)}|${d.direction}|${d.amount}|${day(d.date)}`, dryRun
   );
 
+  const bills = await restoreCollection(
+    RecurringBill, userId, fromDetails("bill").map(toCard), (d) => `${lower(d.name)}|${d.amount}|${d.dayOfMonth}`, dryRun
+  );
+  const notes = await restoreCollection(
+    AiNote, userId, fromDetails("ai_note"), (d) => `${lower(d.title)}|${lower(d.body)}`, dryRun
+  );
+
+  // Where each kind of link points now, after any id changes.
+  const linkTargets: Record<string, Map<string, string>> = {
+    loan: loans.ids,
+    card_bill: accounts.ids,
+    owed: ledger.ids,
+    bill: bills.ids,
+  };
+
   const txDocs: Doc[] = of("transaction").map((r) => {
     const v = r.values;
     const accountId = validId(v.account_id);
-    const importKey = details(r).importKey;
+    const extra = details(r);
+    const importKey = extra.importKey;
+    // Dropped, not left dangling, when what it pointed at is not in the file.
+    const link = extra.link as { kind?: string; id?: string } | undefined;
+    const linkId = link?.kind && link.id ? linkTargets[link.kind]?.get(String(link.id)) : undefined;
     return {
+      ...(link?.kind && linkId ? { link: { kind: link.kind, id: linkId } } : {}),
       _id: validId(v.id),
       date: v.date,
       type: v.type,
@@ -312,6 +355,8 @@ export async function restoreBackup(
     accounts: tally(accounts),
     loans: tally(loans),
     ledger: tally(ledger),
+    bills: tally(bills),
+    notes: tally(notes),
     settings: filled,
   };
 }

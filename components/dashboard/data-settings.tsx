@@ -54,7 +54,7 @@ export function DataSettings() {
       setRestore(null);
       if (!res.success) return setStatus({ ok: false, msg: res.error });
       const s = res.data;
-      const added = s.transactions.added + s.categories.added + s.accounts.added + s.loans.added + s.ledger.added;
+      const added = s.transactions.added + s.categories.added + s.accounts.added + s.loans.added + s.ledger.added + s.bills.added + s.notes.added;
       setStatus({ ok: true, msg: `Restored ${plural(added, "record")}.` });
     });
 
@@ -65,6 +65,8 @@ export function DataSettings() {
         ["Accounts", restore.summary.accounts],
         ["Loans", restore.summary.loans],
         ["Money owed", restore.summary.ledger],
+        ["Bills", restore.summary.bills],
+        ["AI notes", restore.summary.notes],
       ] as const)
     : [];
   const restoreSort = useSort([...restoreRows], {
