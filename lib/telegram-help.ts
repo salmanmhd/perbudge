@@ -27,7 +27,7 @@ const OVERVIEW =
   "250 biryani\n" +
   "+5000 salary\n\n" +
   "Quick commands:\n" +
-  "/today · /month · /budget · /card · /emi · /owed · /ask · /account\n\n" +
+  "/today · /month · /budget · /bills · /card · /emi · /owed · /ask · /account\n\n" +
   "Pick a topic for everything else";
 
 const TOPIC_TEXT: Record<Topic, string> = {
@@ -103,6 +103,7 @@ const TOPIC_TEXT: Record<Topic, string> = {
   tips:
     "Tips\n\n" +
     "• Type / to see the command menu\n" +
+    "• /bills: what is due in the next 2 weeks, with a Paid button for each bill\n" +
     "• /card: your credit cards with spend, free limit, EMIs and due dates\n" +
     "• /account: see which account this chat is connected to, or disconnect\n" +
     "• Keep descriptions short and consistent (milk, petrol) so search and auto-categories work well\n" +

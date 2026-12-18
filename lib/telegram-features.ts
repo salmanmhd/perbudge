@@ -315,7 +315,11 @@ export async function handleFeatureCallback(
 /** EMIs due tomorrow, for the daily 9 PM cron. Null when none. */
 export async function emiReminderText(userId: mongoose.Types.ObjectId): Promise<string | null> {
   const loans = await Loan.find({ userId, status: "active" }).lean();
-  const due = loans.filter((l) => daysUntil(nextDueDate(l.dueDay)) === 1);
+  // One already recorded this month needs no reminder.
+  const paid = new Set(
+    (await Transaction.distinct("link.id", { userId, "link.kind": "loan", date: { $gte: istMonthStart(0) } })).map(String)
+  );
+  const due = loans.filter((l) => !paid.has(String(l._id)) && daysUntil(nextDueDate(l.dueDay)) === 1);
   if (due.length === 0) return null;
   const lines = due.map((l) => `• ${l.name}: ${inr(l.emiAmount)}`);
   return `EMI due tomorrow — keep the balance ready:\n${lines.join("\n")}\n\nSend /emi to mark it paid.`;

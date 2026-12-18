@@ -93,6 +93,28 @@ export function registerPerbudgeTools(server: Server) {
   tool("get_insights", "The warnings and observations Perbudge shows on its Insights page.", z.object({}), READ, (u) => tools.getInsights(u));
 
   tool(
+    "get_bills",
+    "The user's recurring monthly bills (rent, subscriptions, fees) with when each is next due and whether it is paid this month, plus everything falling due in the next 14 days across bills, EMIs, card bills and money owed.",
+    z.object({}),
+    READ,
+    (u) => tools.getBills(u)
+  );
+
+  tool(
+    "mark_bill_paid",
+    "Record that a recurring bill was paid this month: adds a dated expense linked to the bill. It refuses a second payment in the same month unless force is true. Ask the user first if unsure.",
+    z.object({
+      bill: z.string().describe("Bill name from get_bills"),
+      amount: z.number().positive().optional().describe("Rupees; default the bill's amount"),
+      date: date.optional().describe("YYYY-MM-DD, default today"),
+      force: z.boolean().optional(),
+      requestId: z.string().max(60).optional(),
+    }),
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    (u, a) => tools.markBill(u, a)
+  );
+
+  tool(
     "record_emi_payment",
     "Record that an EMI was paid: adds a dated expense linked to the loan and moves the loan forward. Ask the user which loan and the amount if unclear. It refuses a second payment in the same month unless force is true, and a requestId prevents duplicates.",
     z.object({

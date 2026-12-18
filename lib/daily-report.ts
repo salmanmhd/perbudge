@@ -10,6 +10,8 @@ import { displayTitle } from "@/lib/display-title";
 import { formatINR } from "@/lib/finance";
 import { computeSpendingInsights, type SpendingInsight } from "@/lib/spending-insights";
 import { emiReminderText } from "@/lib/telegram-features";
+import { billReminders } from "@/lib/bills";
+import { when } from "@/lib/telegram-bills";
 import { IST_TIMEZONE, istDayStart, istMonthStart, istParts, istMidnight } from "@/lib/time";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -35,12 +37,13 @@ export async function buildDailyReport(userId: mongoose.Types.ObjectId): Promise
   // The same point last month, so the comparison is like for like.
   const lastSamePoint = istMidnight(year, month - 1, Math.min(day, daysInLast) + 1);
 
-  const [rows, insights, emi] = await Promise.all([
+  const [rows, insights, emi, dueBills] = await Promise.all([
     Transaction.find({ userId, type: "expense", date: { $gte: lastStart, $lte: now } })
       .select("amount date note counterparty category")
       .lean(),
     computeSpendingInsights(userId, now),
     emiReminderText(userId),
+    billReminders(userId),
   ]);
 
   let today = 0;
@@ -68,7 +71,7 @@ export async function buildDailyReport(userId: mongoose.Types.ObjectId): Promise
     : null;
 
   // Nothing spent, nothing to warn about: stay quiet rather than nag.
-  if (todays.length === 0 && warnings.length === 0 && !emi) return null;
+  if (todays.length === 0 && warnings.length === 0 && !emi && dueBills.length === 0) return null;
 
   const dateLabel = now.toLocaleDateString("en-IN", {
     weekday: "short",
@@ -95,6 +98,9 @@ export async function buildDailyReport(userId: mongoose.Types.ObjectId): Promise
     warnings.length
       ? `<h3>Heads up</h3><ul>${warnings.map((w) => `<li><b>${esc(w.title)}</b>. ${esc(w.detail)}</li>`).join("")}</ul>`
       : "",
+    dueBills.length
+      ? `<h3>Bills</h3><ul>${dueBills.map((b) => `<li>${esc(b.name.slice(0, 40))} · ${esc(formatINR(b.amount))} · ${esc(when(b.days))}</li>`).join("")}</ul><p>Send /bills to mark one paid.</p>`
+      : "",
     emi ? `<h3>Tomorrow</h3><p>EMI due: ${esc(emiLine ?? "")}. Send /emi to mark it paid.</p>` : "",
     `<footer>/insights off to mute</footer>`,
   ].join("");
@@ -105,6 +111,7 @@ export async function buildDailyReport(userId: mongoose.Types.ObjectId): Promise
     `This month: ${formatINR(monthTotal)}${vs ? ` (${vs})` : ""}`,
     ...biggest.map((b) => `• ${b.title.slice(0, 40)} · ${formatINR(b.amount)}`),
     ...(warnings.length ? ["", "Heads up", ...warnings.map((w) => `⚠️ ${w.title}\n   ${w.detail}`)] : []),
+    ...(dueBills.length ? ["", "Bills", ...dueBills.map((b) => `• ${b.name.slice(0, 40)} · ${formatINR(b.amount)} · ${when(b.days)}`), "Send /bills to mark one paid."] : []),
     ...(emi ? ["", `EMI due tomorrow: ${emiLine}. Send /emi to mark it paid.`] : []),
     "",
     "Send /insights off to mute these.",

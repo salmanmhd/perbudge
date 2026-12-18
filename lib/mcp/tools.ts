@@ -20,6 +20,7 @@ import { findCardByHint } from "@/lib/telegram-cards";
 import { istDateKey, istDayStart, istMidnight, istMonthStart, istParts, istRange } from "@/lib/time";
 import { loanOutstanding, loanRemainingEmis, nextDueDate, round2 } from "@/lib/finance";
 import { recordCardPayment, recordEmiPayment } from "@/lib/links";
+import { listBills, markBillPaid, upcoming } from "@/lib/bills";
 
 type Id = mongoose.Types.ObjectId;
 
@@ -349,4 +350,36 @@ export async function recordCardBill(userId: Id, args: { card: string; amount?: 
   const res = await recordCardPayment(userId, String(card._id), { amount, date: args.date, requestId: args.requestId });
   if (!res.ok) throw new ToolError(res.error);
   return { saved: true, transactionId: res.transactionId, amount: res.amount, card: res.card };
+}
+
+/* ── Bills ───────────────────────────────────────────────────────────── */
+
+export async function getBills(userId: Id) {
+  const [bills, coming] = await Promise.all([listBills(userId), upcoming(userId, 14)]);
+  return {
+    bills: bills.map((b) => ({
+      name: b.name,
+      amount: b.amount,
+      dueDay: b.dayOfMonth,
+      category: b.category,
+      paidWith: b.cardName ?? "cash/UPI",
+      active: b.active,
+      state: b.status.state,
+      nextDue: b.status.dueKey,
+      daysToDue: b.status.days,
+    })),
+    comingUp14Days: coming.map((c) => ({ kind: c.kind, name: c.name, amount: c.amount, due: c.dueKey, days: c.days })),
+  };
+}
+
+export async function markBill(userId: Id, args: { bill: string; amount?: number; date?: string; requestId?: string; force?: boolean }) {
+  const bills = await listBills(userId);
+  const n = args.bill.trim().toLowerCase();
+  const exact = bills.filter((b) => b.name.toLowerCase() === n);
+  const hits = exact.length ? exact : bills.filter((b) => b.name.toLowerCase().includes(n));
+  if (!hits.length) throw new ToolError(`No bill matches "${args.bill}". Use get_bills to see them.`);
+  if (hits.length > 1) throw new ToolError(`"${args.bill}" matches more than one bill: ${hits.map((b) => b.name).join(", ")}.`);
+  const res = await markBillPaid(userId, hits[0].id, args);
+  if (!res.ok) throw new ToolError(res.error);
+  return { saved: true, transactionId: res.transactionId, amount: res.amount, bill: hits[0].name };
 }

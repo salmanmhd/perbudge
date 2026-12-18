@@ -221,6 +221,7 @@ export const BOT_COMMANDS = [
   { command: "borrowed", description: "You owe them: /borrowed 500 Rahul" },
   { command: "ask", description: "Ask Munshi about your money" },
   { command: "categories", description: "Manage your categories" },
+  { command: "bills", description: "What is due: bills, EMIs, card bills" },
   { command: "card", description: "Your credit cards: spend, free limit, due" },
   { command: "account", description: "Connected account, or disconnect" },
   { command: "help", description: "Everything the bot can do" },

@@ -23,6 +23,7 @@ import {
 import { handleFeatureCallback, handleFeatureCommand } from "@/lib/telegram-features";
 import { handleHelpCallback, sendHelp } from "@/lib/telegram-help";
 import { handleAccountCallback, handleAccountCommand } from "@/lib/telegram-account";
+import { handleBillsCallback, handleBillsCommand } from "@/lib/telegram-bills";
 import { cardLabel, findCardByHint, handleCardCallback, handleCardCommand, withCardButton } from "@/lib/telegram-cards";
 import { handleReportCommand } from "@/lib/telegram-report";
 import { computeSpendingInsights, formatInsightsForTelegram } from "@/lib/spending-insights";
@@ -264,6 +265,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      const callbackAppUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+      if (await handleBillsCallback(user, chatId, messageId, callbackQueryId, data, callbackAppUrl)) {
+        return NextResponse.json({ ok: true });
+      }
+
       if (await handleCardCallback(user, chatId, messageId, callbackQueryId, data, cq.message?.text)) {
         return NextResponse.json({ ok: true });
       }
@@ -485,6 +491,10 @@ export async function POST(req: NextRequest) {
     }
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+    if (await handleBillsCommand(user, chatId, command, appUrl)) {
+      return NextResponse.json({ ok: true });
+    }
+
     if (await handleCardCommand(user, chatId, command, appUrl)) {
       return NextResponse.json({ ok: true });
     }

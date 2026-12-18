@@ -239,8 +239,13 @@ export async function settleOwedWithTransaction(userId: Id, entryId: string, amo
  * Undo what a linked transaction did, before it is deleted: an EMI goes back on
  * the loan, and a settlement made with it reopens the debt.
  */
-export async function releaseLinkOnDelete(userId: Id, tx: { amount: number; tags?: string[]; link?: { kind: string; id: Id } | null }) {
+export async function releaseLinkOnDelete(userId: Id, tx: { amount: number; date?: Date; tags?: string[]; link?: { kind: string; id: Id } | null }) {
   if (!tx.link) return;
+  if (tx.link.kind === "bill" && tx.date) {
+    const { releaseBillPayment } = await import("@/lib/bills");
+    await releaseBillPayment(userId, tx.link.id, tx.date);
+    return;
+  }
   if (tx.link.kind === "loan") {
     const loan = await Loan.findOne({ _id: tx.link.id, userId });
     if (loan) {
