@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Sun, Moon, Monitor, Download, Trash2 } from "lucide-react";
+import { AccountCard } from "@/components/dashboard/account-card";
 
 export function SettingsPanel() {
   const { theme, setTheme } = useTheme();
@@ -21,6 +22,17 @@ export function SettingsPanel() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      {/* Account */}
+      <Card className="translucent-surface border-0">
+        <CardHeader>
+          <CardTitle>Account</CardTitle>
+          <CardDescription>Who is signed in on this device.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AccountCard />
+        </CardContent>
+      </Card>
+
       {/* Appearance */}
       <Card className="translucent-surface border-0">
         <CardHeader>
